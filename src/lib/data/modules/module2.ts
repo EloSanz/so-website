@@ -33,6 +33,58 @@ export const module2: Module = {
                     'Relocalización: El Loader o la [[MMU|Memory Management Unit: Componente de hardware que traduce direcciones lógicas a físicas y maneja la protección de memoria.]] traducen la dirección relativa a una física real cuando el proceso se carga.'
                 ],
                 highlight: '¿Por qué relativo? Porque permite que un programa se cargue en cualquier parte de la RAM sin tener que recompilarlo cada vez.'
+            },
+            stateDiagram: {
+                nodes: [
+                    {
+                        id: 'source',
+                        label: 'Código Fuente',
+                        description: 'Archivo .c / .java / .py escrito por el programador. Legible por humanos, no ejecutable.'
+                    },
+                    {
+                        id: 'object',
+                        label: 'Código Objeto',
+                        description: 'Archivo .o generado por el compilador. Lenguaje de máquina, pero con referencias sin resolver a bibliotecas externas.'
+                    },
+                    {
+                        id: 'executable',
+                        label: 'Ejecutable',
+                        description: 'Archivo binario (ELF en Linux, PE en Windows) con todas las referencias resueltas. Vive en disco.'
+                    },
+                    {
+                        id: 'ram',
+                        label: 'Proceso en RAM',
+                        description: 'El ejecutable fue cargado en memoria por el Loader. El SO le asignó un PCB, un PID y está listo para ejecutar.'
+                    },
+                    {
+                        id: 'cpu',
+                        label: 'Ejecución en CPU',
+                        description: 'El planificador (Scheduler) elige el proceso de la cola de Listos y le asigna el procesador. Las instrucciones se ejecutan ciclo a ciclo.',
+                        icon: 'cpu'
+                    }
+                ],
+                transitions: [
+                    {
+                        from: 'source',
+                        to: 'object',
+                        label: 'Compilador (gcc -c)'
+                    },
+                    {
+                        from: 'object',
+                        to: 'executable',
+                        label: 'Link-Editor (ld)'
+                    },
+                    {
+                        from: 'executable',
+                        to: 'ram',
+                        label: 'Loader del SO'
+                    },
+                    {
+                        from: 'ram',
+                        to: 'cpu',
+                        label: 'Scheduler del SO'
+                    }
+                ]
             }
         },
         {

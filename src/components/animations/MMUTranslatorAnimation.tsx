@@ -20,8 +20,7 @@ interface TranslationResult {
 }
 
 const PAGE_TABLE: (number | null)[] = [
-    5, null, 8, 3, null, 12, null, 7,
-    null, 1, null, 9, null, 4, null, 11,
+    5, null, 2, 8
 ];
 
 const PAGE_SIZE = 256;
@@ -30,9 +29,7 @@ export default function MMUTranslatorAnimation() {
     const [inputAddr, setInputAddr] = useState('');
     const [tlb, setTlb] = useState([
         { page: 0, frame: 5, valid: true },
-        { page: 3, frame: 3, valid: true },
-        { page: 7, frame: 7, valid: true },
-        { page: 11, frame: 9, valid: false },
+        { page: 2, frame: 2, valid: true },
     ]);
     const [result, setResult] = useState<TranslationResult | null>(null);
     const [currentStep, setCurrentStep] = useState(-1);
@@ -93,7 +90,7 @@ export default function MMUTranslatorAnimation() {
             if (step >= res.steps.length) { clearInterval(interval); setAutoPlaying(false); return; }
             setCurrentStep(step);
             step++;
-        }, 1000);
+        }, 2000); // Slower animation to let users read the math
     };
 
     const reset = () => {
@@ -101,9 +98,7 @@ export default function MMUTranslatorAnimation() {
         setCurrentStep(-1);
         setTlb([
             { page: 0, frame: 5, valid: true },
-            { page: 3, frame: 3, valid: true },
-            { page: 7, frame: 7, valid: true },
-            { page: 11, frame: 9, valid: false },
+            { page: 2, frame: 2, valid: true },
         ]);
     };
 

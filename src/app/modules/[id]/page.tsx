@@ -14,6 +14,8 @@ import { StudentDebate } from "@/components/StudentDebate";
 import { PracticalChallenge } from "@/components/PracticalChallenge";
 import { LabTrigger } from "@/components/LabTrigger";
 import { LinksDiagram } from "@/components/diagrams/LinksDiagram";
+import { StateDiagram } from "@/components/diagrams/StateDiagram";
+import { MemoryDiagram } from "@/components/diagrams/MemoryDiagram";
 
 const diagramComponents: Record<string, React.ComponentType> = {
     links: LinksDiagram,
@@ -75,7 +77,7 @@ export default async function ModulePage({ params }: Props) {
                     </h1>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground pb-4 border-b border-border/50">
                         <span className="font-bold text-primary/80 px-2 py-0.5 rounded-md bg-primary/5 border border-primary/10">
-                            DOCS-VERSION-1.0
+                            DOCS-VERSION-1.1
                         </span>
                         <span>•</span>
                         <span>Último update: Febrero 2026</span>
@@ -160,6 +162,21 @@ export default async function ModulePage({ params }: Props) {
                                             <p className="text-sm italic">"Kernel Error: Contenido no linkeado todavía. Dale tiempo que el swap está a pleno."</p>
                                         </div>
                                     )}
+
+                                    {topic.stateDiagram && (
+                                        <StateDiagram
+                                            diagram={topic.stateDiagram}
+                                            title={`Diagrama: ${topic.title}`}
+                                        />
+                                    )}
+
+                                    {topic.memoryDiagram && (
+                                        <MemoryDiagram
+                                            diagram={topic.memoryDiagram}
+                                            title={`Diagramas: ${topic.title}`}
+                                        />
+                                    )}
+
                                 </div>
                             </section>
                         ))}

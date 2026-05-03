@@ -12,7 +12,6 @@ import MemoryPagingAnimation from './MemoryPagingAnimation';
 import DiskSchedulingAnimation from './DiskSchedulingAnimation';
 import SJFAnimation from './SJFAnimation';
 import DemandPagingAnimation from './DemandPagingAnimation';
-import BeladyAnimation from './BeladyAnimation';
 import MMUTranslatorAnimation from './MMUTranslatorAnimation';
 
 interface Animation {
@@ -46,7 +45,6 @@ export default function AnimationLab({ animations }: Props) {
             case 'disk': return <DiskSchedulingAnimation />;
             case 'sjf': return <SJFAnimation />;
             case 'demand-paging': return <DemandPagingAnimation />;
-            case 'belady-visualizer': return <BeladyAnimation />;
             case 'mmu-translator': return <MMUTranslatorAnimation />;
             default: return (
                 <div className="text-center space-y-4 opacity-40 py-20">

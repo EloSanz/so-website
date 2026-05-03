@@ -60,6 +60,31 @@ export const module5: Module = {
                     'Luchamos contra la [[ Frag. Interna | Fragmentación Interna: espacio desperdiciado dentro de una página o partición asignada. ]] y la [[ Frag. Externa | Fragmentación Externa: memoria libre total suficiente pero dispersa en huecos demasiado chicos. ]].'
                 ],
                 highlight: 'La paginación elimina la fragmentación externa, pero te deja un poquito de interna.'
+            },
+            memoryDiagram: {
+                slides: [
+                    {
+                        title: 'Paginación',
+                        visual: 'pagination' as const,
+                        description: 'La dirección lógica se parte en número de página (p) y desplazamiento (d). La MMU usa p como índice en la Tabla de Páginas para encontrar el frame físico, y concatena d para la dirección real.',
+                        example: 'Tamaño de página = 256 bytes → 8 bits de offset\nDir. lógica 0x0348 → p=3, d=72\nTabla[3] = frame 7 → Dir. física = 7×256 + 72 = 1864',
+                        highlight: 'Fragmentación INTERNA: si el proceso no ocupa exactamente un múltiplo del tamaño de página, el último frame tiene espacio desperdiciado.'
+                    },
+                    {
+                        title: 'Segmentación',
+                        visual: 'segmentation' as const,
+                        description: 'La dirección lógica se parte en número de segmento (s) y offset. La SMT guarda la base y el límite de cada segmento. La MMU suma base + offset y verifica que no supere el límite.',
+                        example: 'Seg s=2, offset=120\nSMT[2]: base=0x0900, límite=800\nVerificación: 120 < 800 ✓\nDir. física = 0x0900 + 120 = 0x0978',
+                        highlight: 'Fragmentación EXTERNA: los segmentos son de tamaño variable. Con el tiempo quedan huecos libres dispersos en RAM que no sirven para ningún segmento.'
+                    },
+                    {
+                        title: 'Tablas y TLB',
+                        visual: 'table' as const,
+                        description: 'MPT de 1 nivel: simple pero costosa en RAM. Multinivel: solo carga sub-tablas usadas. TLB: caché de hardware con las traducciones recientes para evitar accesos lentos.',
+                        example: 'MPT 1 nivel (32 bits, 4KB págs): 4M entradas × 4B = 16 MB por proceso\nMPT multinivel: solo sub-tablas usadas (típico < 1% del espacio)\nTLB Hit: 1 acceso a RAM  |  TLB Miss: 2 accesos a RAM',
+                        highlight: 'El TLB tiene ~99% de aciertos en programas reales gracias al principio de localidad espacial y temporal.'
+                    }
+                ]
             }
         },
         {
@@ -70,7 +95,7 @@ export const module5: Module = {
                 items: [
                     'El [[ Swapping | Intercambio: mover procesos completos o páginas entre la RAM y el área de intercambio en el disco. ]] nos da aire cuando la RAM explota.',
                     'Para que sea rápido, la MMU usa el [[ TLB | Translation Lookaside Buffer: un pequeño cache de hardware de alta velocidad que guarda las traducciones de páginas más recientes. ]].',
-                    'Si el TLB falla, tenemos un [[ TLB Miss | Fallo en el buffer: obliga a la MMU a leer la tabla de páginas en la RAM lenta. ]].',
+                    'Si el TLB falla, tenemos un [[ TLB Miss | Fallo en el buffer: obliga a la MMU a leer la tabla de páginas en la RAM lenta. ]]. ¡Ojo! Un TLB Miss requiere **2 accesos a memoria** (primero la tabla, luego el dato real), mientras que un TLB Hit solo requiere **1 acceso**.',
                     '[[ Belady | Anomalía de Belady: un error en el algoritmo FIFO donde tener más frames físicos asignados causa paradójicamente más page faults. ]]: El gran misterio de la paginación.',
                     'La [[ Hiperpaginación | Thrashing: el sistema colapsa porque gasta más CPU moviendo páginas que ejecutando el programa. ]] es el fin del rendimiento.',
                     'Con [[ COW | Copy-On-Write: técnica de optimización donde los procesos comparten la misma página física hasta que uno intenta escribir en ella. ]], ahorramos muchísima RAM en los forks.'

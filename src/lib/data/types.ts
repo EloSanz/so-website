@@ -1,3 +1,33 @@
+export interface StateDiagramNode {
+    id: string;
+    label: string;
+    description?: string;
+    icon?: 'cpu' | 'memory' | 'disk' | 'file';
+}
+
+export interface StateDiagramTransition {
+    from: string;
+    to: string;
+    label: string;
+}
+
+export interface StateDiagram {
+    nodes: StateDiagramNode[];
+    transitions: StateDiagramTransition[];
+}
+
+export interface MemoryDiagramSlide {
+    title: string;
+    description: string;
+    visual: 'pagination' | 'segmentation' | 'table';
+    example?: string;
+    highlight?: string;
+}
+
+export interface MemoryDiagram {
+    slides: MemoryDiagramSlide[];
+}
+
 export interface Topic {
     id: string;
     title: string;
@@ -13,6 +43,8 @@ export interface Topic {
             revealAnswer?: string;
         };
     };
+    stateDiagram?: StateDiagram | null;
+    memoryDiagram?: MemoryDiagram | null;
 }
 
 export interface LabStep {
