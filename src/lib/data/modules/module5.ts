@@ -4,13 +4,13 @@ export const module5: Module = {
     id: '5',
     title: 'Gestión de Memoria: El Arte de Malabarear Bytes',
     unit: 'Unidad 5: Memoria Principal y Virtual',
-    advancedFocus: 'Para el final: No podés ignorar el funcionamiento exacto de la MMU y el TLB. La segmentación vs paginación es pregunta de cajón. Y si no sabés explicar la Anomalía de Belady, estás en el horno.',
+    advancedFocus: 'Para el final: dominá el funcionamiento de la MMU y el TLB, la diferencia entre segmentación y paginación, y cómo explicar la Anomalía de Belady.',
     topics: [
         {
             id: 'hardware-conceptos',
             title: 'Jerarquía y Hardware: Los Cimientos',
             content: {
-                description: 'La memoria no es un bloque monolítico, es una arquitectura jerárquica diseñada para que la CPU no se muera de aburrimiento esperando datos.',
+                description: 'La memoria no es un bloque monolítico, es una arquitectura jerárquica diseñada para que la CPU no pierda ciclos inactiva esperando datos.',
                 items: [
                     'La [[ RAM | Memoria Central o Principal: es un arreglo direccionable de bytes donde reside el código y los datos de los procesos en ejecución. Es volátil y mucho más lenta que los registros de la CPU. ]] es el campo de batalla principal, pero no el único.',
                     'El corazón de la gestión es la [[ MMU | Memory Management Unit: el dispositivo de hardware que transforma las direcciones lógicas generadas por la CPU en direcciones físicas reales mediante tablas de mapeo. ]], que se encarga de la traducción en tiempo récord.',
@@ -27,9 +27,9 @@ export const module5: Module = {
             content: {
                 description: 'El Sistema Operativo no tira los datos al azar; organiza cada proceso en un esquema lógico estructurado.',
                 items: [
-                    '[[ Code Segment | Área de código: contiene las instrucciones ejecutables del programa. Es de solo lectura para evitar que el proceso se suicide modificando su propio código. ]]: Instrucciones fijas, usualmente en la zona baja.',
+                    '[[ Code Segment | Área de código: contiene las instrucciones ejecutables del programa. Es de solo lectura para evitar que el proceso corrompa o modifique sus propias instrucciones. ]]: Instrucciones fijas, usualmente en la zona baja.',
                     '[[ Data Segment | Área de datos: almacena variables globales y estáticas. Su tamaño se define al compilar y no cambia, aunque el valor de las variables sí. ]]: El estante de las variables globales.',
-                    '[[ HEAP | Memoria dinámica: es la zona que crece "hacia arriba" a medida que pedís memoria con funciones como malloc() o new. ]]: El caos controlado de la memoria dinámica.',
+                    '[[ HEAP | Memoria dinámica: es la zona que crece "hacia arriba" a medida que pedís memoria con funciones como malloc() o new. ]]: Memoria asignada y liberada dinámicamente en tiempo de ejecución.',
                     '[[ STACK | Pila de llamadas: almacena variables locales y parámetros de funciones. Crece desde las direcciones más altas hacia abajo, buscando encontrarse con el Heap. ]]: El registro de la ejecución actual.'
                 ],
                 highlight: 'El "Stack Overflow" no es solo una web; es lo que pasa cuando tu pila de llamadas invade zonas que no le corresponden.'
@@ -96,8 +96,8 @@ export const module5: Module = {
                     'El [[ Swapping | Intercambio: mover procesos completos o páginas entre la RAM y el área de intercambio en el disco. ]] nos da aire cuando la RAM explota.',
                     'Para que sea rápido, la MMU usa el [[ TLB | Translation Lookaside Buffer: un pequeño cache de hardware de alta velocidad que guarda las traducciones de páginas más recientes. ]].',
                     'Si el TLB falla, tenemos un [[ TLB Miss | Fallo en el buffer: obliga a la MMU a leer la tabla de páginas en la RAM lenta. ]]. ¡Ojo! Un TLB Miss requiere **2 accesos a memoria** (primero la tabla, luego el dato real), mientras que un TLB Hit solo requiere **1 acceso**.',
-                    '[[ Belady | Anomalía de Belady: un error en el algoritmo FIFO donde tener más frames físicos asignados causa paradójicamente más page faults. ]]: El gran misterio de la paginación.',
-                    'La [[ Hiperpaginación | Thrashing: el sistema colapsa porque gasta más CPU moviendo páginas que ejecutando el programa. ]] es el fin del rendimiento.',
+                    '[[ Belady | Anomalía de Belady: un error en el algoritmo FIFO donde tener más frames físicos asignados causa paradójicamente más page faults. ]]: Un comportamiento contraintuitivo clásico de FIFO.',
+                    'La [[ Hiperpaginación | Thrashing: el sistema colapsa porque gasta más CPU moviendo páginas que ejecutando el programa. ]] degrada drásticamente el rendimiento del sistema.',
                     'Con [[ COW | Copy-On-Write: técnica de optimización donde los procesos comparten la misma página física hasta que uno intenta escribir en ella. ]], ahorramos muchísima RAM en los forks.'
                 ],
                 highlight: 'Un buen sistema de Memoria Virtual es lo que hace que tu PC no muera cuando abrís 50 pestañas de Chrome.'
@@ -121,7 +121,7 @@ export const module5: Module = {
             id: 'page-fault-flujo',
             title: 'Page Fault: El Flujo Completo',
             content: {
-                description: 'Cuando la CPU pide una página que NO está en RAM, el hardware genera una excepción llamada Page Fault. Acá empieza la magia (y el costo).',
+                description: 'Cuando la CPU solicita una página que no está en RAM, el hardware genera una excepción llamada Page Fault, que el kernel debe resolver con un alto costo de tiempo.',
                 items: [
                     'Paso 1: La CPU genera una dirección lógica. La MMU consulta la MPT y encuentra el Bit de Validez en 0 → ¡Page Fault!',
                     'Paso 2: Se genera un [[Trap|Excepción interna: una interrupción generada por el hardware cuando detecta una condición anómala.]] hacia el kernel.',
@@ -140,13 +140,13 @@ export const module5: Module = {
             content: {
                 description: 'Cuando la RAM está llena y llega una página nueva, ¿a quién echamos? Esa es la pregunta del millón. Cada algoritmo tiene su filosofía.',
                 items: [
-                    '[[FIFO|First In First Out: la página más vieja en RAM es la primera en salir. Simple pero puede reemplazar páginas que se usan mucho.]]: La más veterana vuela. Fácil de implementar pero sufre la Anomalía de Belady.',
+                    '[[FIFO|First In First Out: la página más vieja en RAM es la primera en salir. Simple pero puede reemplazar páginas que se usan mucho.]]: Se reemplaza la página más antigua en RAM. Es fácil de implementar, pero sufre la Anomalía de Belady.',
                     '[[LRU|Least Recently Used: reemplaza la página que hace más tiempo no se accede. Buen rendimiento pero costoso de implementar exactamente.]]: La que hace más rato no se usa, se va. Es el mejor algoritmo práctico pero necesita contadores o pilas.',
-                    '[[Óptimo (OPT)|Reemplaza la página que más tardará en ser utilizada en el futuro. Es imposible de implementar en la práctica porque requiere conocer el futuro.]]: El algoritmo perfecto... e imposible. Sirve como benchmark para comparar a los demás.',
+                    '[[Óptimo (OPT)|Reemplaza la página que más tardará en ser utilizada en el futuro. Es imposible de implementar en la práctica porque requiere conocer el futuro.]]: Es inaplicable en la práctica porque requiere conocer el futuro, pero sirve como referencia teórica (benchmark) para evaluar a los demás.',
                     '[[Clock (Second Chance)|Variante eficiente de FIFO con un bit de referencia. Antes de sacar una página, le da una "segunda oportunidad" si fue usada recientemente.]]: Un puntero gira como las agujas del reloj. Si la página tiene el bit de referencia en 1, lo pone en 0 y le da otra chance. Si ya está en 0, la reemplaza.',
                     '[[NRU|Not Recently Used: clasifica páginas en 4 categorías según bits de referencia y modificación (R, M). Reemplaza de la categoría más baja.]]: Clasifica en 4 grupos: (0,0) ni usada ni modificada → primera víctima; (0,1) no usada pero modificada; (1,0) usada pero limpia; (1,1) la peor para sacar.'
                 ],
-                highlight: 'Regla de oro: LRU es el santo grial práctico. Si es muy caro de implementar, Clock es la mejor aproximación.'
+                highlight: 'Regla clave: LRU ofrece el mejor rendimiento práctico; cuando resulta costoso de implementar, Clock es su mejor aproximación.'
             }
         },
         {
@@ -279,7 +279,7 @@ export const module5: Module = {
         {
             id: 'belady-visualizer',
             title: 'Visualizador de la Anomalía de Belady',
-            description: 'Insertá una secuencia de páginas y compará FIFO vs LRU. Mirá cómo al subir de 3 a 4 frames, el FIFO se rompe solo.',
+            description: 'Insertá una secuencia de páginas y compará FIFO vs LRU. Observá cómo al subir de 3 a 4 frames, FIFO paradójicamente genera más fallos.',
             instructions: [
                 'Seleccioná una secuencia introduciendo números separados por comas, o usá una de las predeterminadas.',
                 'Iniciá la simulación.',

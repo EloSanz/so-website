@@ -123,7 +123,7 @@ export const module2: Module = {
                 description: '¿Cómo "nacen" los procesos? No aparecen de la nada, se clonan de un padre.',
                 items: [
                     'Llamada `fork()`: El sistema crea un duplicado exacto del proceso padre. El hijo hereda una copia del [[PCB|Process Control Block: La estructura de datos del kernel que guarda el estado de un proceso (registros, PC, etc.)]] pero con su propio PID (Process ID) y el PPID (Parent PID) apuntando al padre.',
-                    'Copy-on-Write (COW): El SO es eficiente. El hijo NO recibe una copia física de la RAM de entrada. Ambos comparten las mismas páginas de memoria de forma "Solo Lectura". Recién cuando alguno quiere escribir (modificar un dato), el hardware genera una excepción y el kernel duplica esa página específica. ¡Optimización pura!',
+                    'Copy-on-Write (COW): El SO es eficiente. El hijo NO recibe una copia física de la RAM de entrada. Ambos comparten las mismas páginas de memoria de forma "Solo Lectura". Recién cuando alguno quiere escribir (modificar un dato), el hardware genera una excepción y el kernel duplica esa página específica.',
                     'Zombies: Si un hijo hace `exit()`, el SO destruye su RAM pero mantiene su PCB en la tabla de procesos esperando que el padre haga un `wait()`. Si el padre se cuelga y no lo reconoce, el hijo queda como un "Zombie".',
                     'Huérfanos: Si el padre muere antes que el hijo, el hijo queda "Huérfano". El proceso `init` (o `systemd`, PID 1) adopta a todos los huérfanos para asegurar que alguien los limpie cuando terminen.'
                 ],
@@ -134,14 +134,14 @@ export const module2: Module = {
             id: 'threads',
             title: 'Hilos o Hebras (Threads)',
             content: {
-                description: 'Procesos livianos: compartir es vivir.',
+                description: 'Procesos livianos que comparten el espacio de memoria y recursos del proceso padre.',
                 items: [
                     'Un hilo es la unidad básica de ejecución que vive dentro de un proceso. Comparten el mismo [[PCB|Process Control Block]] pero cada uno tiene su propio flujo.',
                     '[[TCB|Thread Control Block]]: Estructura de datos que guarda el estado propio de cada hilo (registros, PC y stack).',
-                    '[[ULT|User Level Threads]]: Hilos gestionados por una librería de usuario sin intervención del kernel. El cambio es ultra rápido pero una syscall bloqueante frita a todo el proceso.',
+                    '[[ULT|User Level Threads]]: Hilos gestionados por una librería de usuario sin intervención del kernel. El cambio es ultra rápido pero una syscall bloqueante detiene a todo el proceso.',
                     '[[KLT|Kernel Level Threads]]: Hilos que el kernel conoce y planifica. Permiten paralelismo real en multinúcleo y si uno se bloquea, el kernel puede ejecutar otro.',
-                    'Jacketing: La solución técnica para que un ULT no bloquee a todo el proceso. Una rutina que envuelve la llamada al sistema para interceptarla y pasarle la bola a otro hilo.',
-                    'Modelos: [[Workers|Un hilo servidor reparte laburo a hilos esclavos]], [[Teams|Todos los hilos trabajan a la par sobre un pool de datos]] y [[Pipelines|Hilos en serie: la salida de uno es la entrada del otro]].',
+                    'Jacketing: La solución técnica para que un ULT no bloquee a todo el proceso. Una rutina que envuelve la llamada al sistema para interceptarla y ceder la ejecución a otro hilo.',
+                    'Modelos: [[Workers|Un hilo coordinador reparte tareas a hilos trabajadores]], [[Teams|Todos los hilos trabajan a la par sobre un pool de datos]] y [[Pipelines|Hilos en serie: la salida de uno es la entrada del otro]].',
                     'Thread Context Switch: Es el cambio de contexto "liviano". Si pasamos de un hilo A a un hilo B del MISMO proceso, no hace falta cambiar las tablas de páginas en la [[MMU|Memory Management Unit]] ni vaciar la cache ([[TLB|Translation Lookaside Buffer: Una cache de alta velocidad dentro de la CPU que almacena las traducciones más recientes de direcciones virtuales a físicas.]]), porque comparten la RAM. Solo se guardan los registros y el PC. ¡Es órdenes de magnitud más rápido que un cambio entre procesos!'
                 ],
                 highlight: 'Pregunta de Oro: ¿Cómo solucionás el bloqueo total en ULT? ¡Con [[Jacketing|Jacket Routines]]! Una "chaqueta" que protege al proceso de quedar bloqueado por una syscall.'
@@ -169,7 +169,7 @@ export const module2: Module = {
                 description: '¿Qué pasa si el receptor no está listo o el emisor tiene mil cosas para mandar?',
                 items: [
                     'Sincrónica (Bloqueante): El emisor se queda clavado hasta que se recibe el mensaje. El receptor se bloquea hasta que llega algo.',
-                    'Asincrónica (No Bloqueante): Cada uno sigue su vida. El emisor manda y sigue; el receptor mira si hay algo y si no, sigue laburando.',
+                    'Asincrónica (No Bloqueante): El emisor envía el mensaje y continúa ejecutando; el receptor consulta si hay datos disponibles y, si no los hay, sigue con sus tareas.',
                     'Semi-sincrónica: Típico send no bloqueante con receive bloqueante. Ojo: si el productor va muy rápido, las colas de mensajes explotan.'
                 ]
             }
@@ -216,7 +216,7 @@ export const module2: Module = {
             {
                 role: 'expert',
                 name: 'KernelMaster',
-                message: '¡Ojo con eso! No es tan así. El SO es más bicho. Al principio no copia nada físico, solo las tablas de páginas. Usan [[Copy-on-Write|Copy-on-Write: Técnica de optimización donde el hijo comparte la memoria del padre como solo lectura, y la copia real solo ocurre cuando uno intenta modificar un dato.]] (COW). Solo si el hijo quiere escribir algo, ahí el hardware se aviva y le hace una copia de esa paginita puntual.',
+                message: '¡Ojo con eso! No es tan así. El SO optimiza esto. Al principio no copia nada físico, solo las tablas de páginas. Usan [[Copy-on-Write|Copy-on-Write: Técnica de optimización donde el hijo comparte la memoria del padre como solo lectura, y la copia real solo ocurre cuando uno intenta modificar un dato.]] (COW). Solo si el hijo quiere escribir algo, ahí el hardware dispara una excepción y el kernel copia solo esa página puntual.',
                 isRight: true
             },
             {
@@ -228,7 +228,7 @@ export const module2: Module = {
             {
                 role: 'expert',
                 name: 'KernelMaster',
-                message: 'No, son independientes emocionalmente (?). Si el padre muere, el hijo queda [[Huérfano|Proceso cuyo padre ha terminado su ejecución antes que él. Es adoptado por el proceso init (PID 1).]], pero su memoria sigue ahí. La copia COW ya se habrá hecho para lo que haga falta o simplemente heredó el derecho a usar esas páginas. Y si el hijo muere antes, recordá que queda como [[Zombie|Proceso que ya terminó pero sigue en la tabla de procesos porque su padre todavía no leyó su código de salida con wait().]] hasta que el padre lo reconozca.',
+                message: 'No, son independientes en su ciclo de vida. Si el padre muere, el hijo queda [[Huérfano|Proceso cuyo padre ha terminado su ejecución antes que él. Es adoptado por el proceso init (PID 1).]], pero su memoria sigue ahí. La copia COW ya se habrá hecho para lo que haga falta o simplemente heredó el derecho a usar esas páginas. Y si el hijo muere antes, recordá que queda como [[Zombie|Proceso que ya terminó pero sigue en la tabla de procesos porque su padre todavía no leyó su código de salida con wait().]] hasta que el padre lo reconozca.',
                 isRight: true
             }
         ],
@@ -244,7 +244,7 @@ export const module2: Module = {
     animations: [
         {
             id: 'process-states',
-            title: 'El Baile de los Estados',
+            title: 'Simulador de Estados de Procesos',
             description: 'Interactuá con un proceso para verlo saltar entre Listo, Ejecución y Bloqueado según las interrupciones que le tires.',
             instructions: [
                 'Iniciá un nuevo proceso para que pase a la cola de "Listos" (Ready).',

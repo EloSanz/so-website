@@ -58,7 +58,7 @@ export default function Home() {
           Sistemas <span className="text-primary italic">Operativos</span> para Valientes
         </h1>
         <p className="text-xl text-muted-foreground leading-relaxed">
-          Si llegaste hasta acá, preparate el mate porque lo que viene es un viaje de ida al corazón del Kernel. No es para cualquiera, pero si entendés esto, el Final es tuyo (bueno, casi).
+          Si llegaste hasta acá, preparate el mate porque lo que viene es un recorrido directo al corazón del Kernel. Dominar estos conceptos es la base para rendir bien el Final.
         </p>
 
         <div className="p-8 rounded-[2.5rem] bg-primary/5 border border-primary/10 relative overflow-hidden group">
@@ -88,7 +88,7 @@ export default function Home() {
             href="/modules/1"
             className="px-8 py-4 rounded-2xl bg-muted font-bold hover:bg-border transition-colors border border-border/50"
           >
-            ¿Qué onda la materia?
+            ¿De qué va la materia?
           </Link>
         </div>
       </div>

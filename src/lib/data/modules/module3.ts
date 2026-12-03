@@ -10,7 +10,7 @@ export const module3: Module = {
             id: 'intro-planificacion',
             title: 'Algoritmos de Planificación 2.0',
             content: {
-                description: 'La planificación es el arte de repartir el tiempo de CPU para que nadie se quede con hambre de procesamiento.',
+                description: 'La planificación es el arte de repartir el tiempo de CPU para evitar que algún proceso sufra inanición.',
                 items: [
                     'Sistemas Cooperativos (Non-Preemptive): El SO no interrumpe. El proceso cede la CPU mediante una instrucción yield o syscall.',
                     'Sistemas Expropiativos (Preemptive): El SO quita el procesador por la fuerza, usando el quantum del timer del hardware.',
@@ -135,7 +135,7 @@ export const module3: Module = {
         {
             id: 'sjf',
             title: 'Algoritmo SJF',
-            description: 'El más cortito pasa primero. Mirá cómo se reordena la cola según la ráfaga.',
+            description: 'El proceso más corto pasa primero. Observá cómo se reordena la cola según la duración de la ráfaga.',
             instructions: [
                 'Agregá diferentes procesos con distintas necesidades de tiempo de ráfaga de CPU (estimaciones cortas y largas).',
                 'Iniciá la simulación y observá el comportamiento.',

@@ -10,7 +10,7 @@ export default function InterruptAnimation() {
     const [logs, setLogs] = useState<string[]>(['Sistema Operativo en reposo...']);
 
     const steps = [
-        { title: 'Hardware: Grito!', desc: 'Un periférico (teclado, disco) envía un pulso eléctrico por la línea IRQ.', icon: <AlertTriangle className="text-orange-500" /> },
+        { title: 'Hardware: Señal IRQ', desc: 'Un periférico (teclado, disco) envía un pulso eléctrico por su línea IRQ (Interrupt Request) para pedir atención.', icon: <AlertTriangle className="text-orange-500" /> },
         { title: 'CPU: Check!', desc: 'La CPU termina la instrucción actual y mira el bus de interrupciones.', icon: <Cpu className="text-blue-500" /> },
         { title: 'Vector Table', desc: 'Se consulta la tabla en memoria para buscar la dirección de la RAI (ISR).', icon: <HardDrive className="text-purple-500" /> },
         { title: 'Context Switch', desc: 'Se guardan los registros del proceso actual para no perder el hilo.', icon: <Shield className="text-red-500" /> },

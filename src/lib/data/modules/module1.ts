@@ -2,18 +2,18 @@ import { Module } from '../types';
 
 export const module1: Module = {
     id: '1',
-    title: 'Arquitectura y el Laburo Sucio del Kernel',
+    title: 'Arquitectura y el Rol del Kernel',
     unit: 'El Filtro Inicial',
-    advancedFocus: 'Acá es donde te das cuenta que las System Calls no son gratis. El cambio de contexto te mata si no lo manejás con carpa.',
+    advancedFocus: 'Acá es donde queda claro que las System Calls tienen un costo. El cambio de contexto impacta fuerte en el rendimiento si no se diseña bien.',
     topics: [
         {
             id: 'historia',
             title: 'Historia y Evolución',
             content: {
-                description: 'De mastodontes que ocupaban habitaciones a la compu que tenés en el bolsillo. La historia es un viaje de ida hacia la eficiencia.',
+                description: 'De computadoras que ocupaban habitaciones enteras a los dispositivos que llevás en el bolsillo: la evolución de los SO fue siempre una búsqueda de mayor eficiencia.',
                 items: [
                     'Proceso por Lotes (Batch): Un programa atrás del otro. El SPOOL (buffer en disco) salvó a la CPU de morir esperando a la impresora.',
-                    'Multiprogramación: El gran salto. Dividir la RAM para que varios procesos "vivan" juntos y el micro nunca esté al pedo.',
+                    'Multiprogramación: El gran salto. Dividir la RAM para que varios procesos convivan en memoria y el procesador nunca quede ocioso.',
                     'Era de los 8-bits: IBM PC y el nacimiento del DOS. Microsoft entra en escena y la informática llega a las casas.',
                     'Revolución Mobile: iOS y Android (basado en Linux). El SO ahora tiene que cuidar la batería como si fuera oro.'
                 ],
@@ -27,36 +27,36 @@ export const module1: Module = {
                 description: '¿Quién manda acá? El multiprocesamiento define si hay una **jerarquía** entre los procesadores o si son todos iguales. Esto afecta tanto a quién decide qué proceso corre cada uno, como a la forma en que acceden a la memoria RAM.',
                 items: [
                     'Simétrico (SMP) vs Asimétrico: En SMP todos los procesadores son "colegas" (iguales); cualquiera puede ejecutar cualquier tarea del SO y todos ven la misma RAM. En Asimétrico (Master-Slave), un procesador jefe reparte el laburo y los demás obedecen, manejando tareas específicas.',
-                    'UMA vs NUMA: [[UMA|Uniform Memory Access]] es "igualdad para todos", donde cualquier CPU tarda lo mismo en acceder a cualquier parte de la RAM. En [[NUMA|Non-Uniform Memory Access (cada CPU tiene su propio rancho local)]], cada CPU tiene su propio banco de memoria local más rápido.',
+                    'UMA vs NUMA: [[UMA|Uniform Memory Access: arquitectura donde todos los procesadores acceden a toda la RAM con la misma latencia.]] ofrece acceso uniforme para todas las CPU. En [[NUMA|Non-Uniform Memory Access: arquitectura donde cada procesador cuenta con un banco de memoria local más rápido que la memoria remota.]], cada CPU tiene su propio banco de memoria local de acceso más veloz.',
                     'Concurrencia vs Paralelismo: Ojo acá. Concurrencia es alternar rápido (sensación de simultaneidad); Paralelismo es hacer dos cosas al mismo tiempo de verdad.',
                     'Cómputo Distribuido: Clústers (mismo lugar, alta velocidad) vs Grids (lejos, heterogéneos) y la Nube.'
                 ],
-                highlight: 'Pregunta de Examen: ¿Cuál es el objetivo de NUMA? Mejorar la performance evitando que todos los micreos se peleen por el mismo bus de memoria.'
+                highlight: 'Pregunta de Examen: ¿Cuál es el objetivo de NUMA? Mejorar la performance evitando que todos los procesadores compitan por el mismo bus de memoria.'
             }
         },
         {
             id: 'funciones',
             title: 'Funciones del Kernel',
             content: {
-                description: 'El kernel es el patovica y el psicólogo del sistema. Tiene que administrar todo sin que nadie se dé cuenta.',
+                description: 'El kernel es el coordinador y guardián del sistema: administra todos los recursos de forma transparente para los programas.',
                 items: [
-                    'Máquina Extendida: Abstracción pura. Vos no ves sectores de disco, ves archivos. El kernel te miente para que tu vida sea más fácil.',
+                    'Máquina Extendida: Vos no ves sectores de disco, ves archivos. El kernel oculta la complejidad del hardware detrás de una interfaz más simple.',
                     'Administrador de Recursos: El SO reparte el micro, la RAM y los periféricos. Si hay conflicto, el kernel decide quién pasa.',
-                    'Aislamiento y Seguridad: Evitar que el Chrome de tu hermano se meta en la memoria de tu home banking. El patovica no deja pasar a nadie sin permiso.',
-                    'Inicialización (Boot): Desde que apretás el botón hasta que ves el desktop, el kernel está levantando el hardware del piso.'
+                    'Aislamiento y Seguridad: Evitar que un proceso (como el navegador) acceda a la memoria de otro (como tu home banking) sin autorización.',
+                    'Inicialización (Boot): Desde que apretás el botón hasta que ves el desktop, el kernel está inicializando y configurando todo el hardware.'
                 ],
-                highlight: 'Concepto Clave: El SO existe para que el hardware sea usable. Sin él, estarías moviendo bits a mano con una palanquita.'
+                highlight: 'Concepto Clave: El SO existe para que el hardware sea usable. Sin él, cada programa tendría que gestionar los registros y periféricos directamente.'
             }
         },
         {
             id: 'clasificacion',
             title: 'Tiempo Real y Virtuales',
             content: {
-                description: 'No todos los SO sirven para lo mismo. Algunos tienen que ser ultra-precisos y otros son puras mentiras virtuales.',
+                description: 'No todos los SO sirven para lo mismo. Algunos tienen que ser ultra-precisos y otros crean entornos completamente virtualizados.',
                 items: [
                     'Tiempo Real Crítico (Hard RT): Si tarda un milisegundo de más, el sistema falla (ej. frenos de un auto o un marcapasos).',
                     'Tiempo Real Blando (Soft RT): Se intenta cumplir el tiempo, pero si falla está "lento", no roto (ej. streaming de video).',
-                    'Sistemas Virtuales: Una máquina virtual corriendo sobre hardware virtual que, a su vez, corre sobre hardware real. Abstracción extrema.',
+                    'Sistemas Virtuales: Una máquina virtual corriendo sobre hardware virtual que, a su vez, corre sobre hardware real.',
                     'Propósito General vs Específicos: Windows/Linux vs el SO que maneja tu lavarropas o la centralita del motor.'
                 ],
                 highlight: 'Diferencia de Oro: En un sistema On-Line el retraso es molestia; en Tiempo Real el retraso es mal funcionamiento.'
@@ -78,17 +78,18 @@ export const module1: Module = {
         },
         {
             id: 'interrupciones',
-            title: 'El Show de las Interrupciones',
+            title: 'Manejo de Interrupciones',
             content: {
-                description: 'Sin interrupciones, la CPU sería un zombi preguntando "¿ya terminó?" cada dos segundos.',
+                description: 'Sin interrupciones, la CPU desperdiciaría ciclos preguntando constantemente a cada dispositivo si ya terminó su tarea.',
                 items: [
                     'Polling vs Interrupción: Polling es mirar el celu cada 5 segundos; Interrupción es que te suene una notificación.',
+                    '[[ IRQ | Interrupt Request (Solicitud de Interrupción): señal eléctrica o línea de hardware que envía un periférico (teclado, disco, placa de red) al controlador de interrupciones (PIC/APIC) para avisarle a la CPU que necesita atención. Cada dispositivo tiene un número de IRQ asignado que permite identificarlo y priorizarlo. ]]: Es la señal física con la que un dispositivo le avisa a la CPU que ocurrió un evento (ej. presionaste una tecla o terminó una lectura de disco). Su número identifica qué dispositivo la generó y sirve para ubicar su rutina de atención en el Vector de Interrupciones.',
                     'Vector de Interrupciones: Una tabla en memoria que tiene las direcciones de las [[RAI (ES) / ISR (EN) | Rutina de Atención a Interrupción]].',
-                    '[[RAI | Rutina de Atención a Interrupción]]: Es el pedazo de código del kernel que sabe qué hacer cuando llega un grito específico del hardware.',
-                    'Traps (Excepciones): Cuando el software se manda una macana (ej. dividir por cero), el hardware genera un Trap para que el kernel tome el control.',
-                    'Salvado de Contexto: Antes de atender el grito, el SO guarda qué estaba haciendo para poder volver después sin romper nada.',
+                    '[[RAI | Rutina de Atención a Interrupción]]: Es el pedazo de código del kernel que sabe qué hacer cuando llega una señal específica del hardware.',
+                    'Traps (Excepciones): Cuando el software ejecuta una operación inválida (ej. dividir por cero), el hardware genera un Trap para que el kernel tome el control.',
+                    'Salvado de Contexto: Antes de atender la interrupción, el SO guarda qué estaba haciendo para poder volver después sin romper nada.',
                     'Interrupciones Enmascarables: La CPU puede "ignorar" o postergar estas señales si está haciendo algo muy importante (se usa un Bit de Máscara). Típico de E/S común.',
-                    'Interrupciones No Enmascarables (NMI): Son "gritos" que no se pueden ignorar. Se reservan para eventos críticos como errores de paridad de memoria o fallos de energía (Power Failure).',
+                    'Interrupciones No Enmascarables (NMI): Son señales críticas que no se pueden ignorar. Se reservan para eventos críticos como errores de paridad de memoria o fallos de energía (Power Failure).',
                     'Manejo Secuencial: Las interrupciones se atienden de a una. Si llega una mientras se atiende otra, queda pendiente hasta que la actual termine. Simple, pero rígido.',
                     'Manejo Anidado (Nesting): Una interrupción de mayor prioridad puede interrumpir a la actual. Es vital para sistemas de tiempo real donde el teclado no puede esperar a que termine la impresora.',
                     'Prioridades: El hardware (como el [[ PIC | Programmable Interrupt Controller: Chip encargado de gestionar las interrupciones de hardware y enviarlas a la CPU según su prioridad. ]] o [[ APIC | Advanced Programmable Interrupt Controller: Versión avanzada y multinúcleo del PIC, necesaria para sistemas modernos y SMP. ]]) decide quién pasa primero basándose en niveles de prioridad fijos o configurables.'
@@ -228,8 +229,8 @@ export const module1: Module = {
         }
     ],
     lab: {
-        language: 'C (A puro pulmón)',
-        task: 'Armate un mini-shell que no se rompa al primer fork(). Si no usás wait() te quedan procesos zombie y el profe te liquida.',
+        language: 'C',
+        task: 'Implementá un mini-shell en C usando fork(), execvp() y wait(). Asegurate de hacer wait() correctamente para evitar procesos zombie.',
     },
     conversation: {
         id: 'debate-kernel',
@@ -266,7 +267,7 @@ export const module1: Module = {
     },
     challenge: {
         id: 'shell-basico',
-        title: 'Desafío Práctico: C (A puro pulmón)',
+        title: 'Desafío Práctico: Mini-Shell en C',
         description: 'Implementar un mini-shell básico en C que use fork(), execvp() y wait().',
         task: 'Tu tarea es escribir un programa en C que lea una línea de comando del usuario, cree un proceso hijo para ejecutar ese comando y espere a que termine antes de pedir el siguiente comando. El shell debe terminar si el usuario escribe "exit".',
         hints: [
@@ -321,7 +322,7 @@ int main() {
         {
             id: 'interrupt',
             title: 'El Viaje de la Interrupción',
-            description: 'Mirá cómo el hardware le pega el grito al kernel y el handler trata de que no explote nada.',
+            description: 'Observá cómo el hardware notifica al kernel y el manejador atiende la interrupción sin perder el estado del proceso.',
             instructions: [
                 'Hacé clic en "Generar Interrupción" para simular un evento de hardware.',
                 'Observá cómo la CPU detiene el proceso actual.',

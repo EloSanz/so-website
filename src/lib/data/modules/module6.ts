@@ -2,7 +2,7 @@ import { Module } from '../types';
 
 export const module6: Module = {
     id: '6',
-    title: 'E/S y File Systems: El Disco no Perdona',
+    title: 'E/S y File Systems: Gestión de Dispositivos y Archivos',
     unit: 'Unidad 6: Entrada/Salida y Gestión de Archivos',
     advancedFocus: 'Ojo con DMA y el robo de ciclos. Para File Systems, entendé bien la diferencia entre Hard y Soft Links y cómo se calcula una dirección física en disco (LBA).',
     topics: [
@@ -17,7 +17,7 @@ export const module6: Module = {
                     'La comunicación puede ser [[ Sincrónica | Regida por un clock central; todos se mueven al ritmo del dispositivo más lento. ]] o Asincrónica.',
                     'Sin módulos de E/S, la CPU tendría que tener una instrucción distinta para cada mouse o teclado que conectes.'
                 ],
-                highlight: 'El Módulo de E/S abstrae al procesador de las particularidades físicas de cada fierro.'
+                highlight: 'El Módulo de E/S abstrae al procesador de las particularidades físicas de cada dispositivo.'
             }
         },
         {
@@ -27,11 +27,11 @@ export const module6: Module = {
                 description: '¿Cómo movemos los bytes? Desde el trabajo manual hasta la automatización total.',
                 items: [
                     '[[ E/S Programada | La CPU tiene el control total y hace "polling": pregunta constantemente si el dispositivo terminó. Gasta muchísima CPU. ]]: Es como mirar el reloj cada 5 segundos.',
-                    '[[ E/S por Interrupciones | El dispositivo le pega un grito a la CPU cuando está listo. Evita que el micro pierda tiempo esperando. ]]: Te suena el celu cuando llega un mensaje.',
-                    '[[ DMA | Direct Memory Access: un controlador especial toma el bus y mueve datos directo entre el periférico y la RAM sin molestar a la CPU. ]]: Automatización de fábrica.',
+                    '[[ E/S por Interrupciones | El dispositivo envía una señal de interrupción a la CPU cuando está listo, evitando que el procesador pierda tiempo esperando. ]]: Similar a recibir una notificación en el celular.',
+                    '[[ DMA | Direct Memory Access: un controlador especial toma el bus y mueve datos directo entre el periférico y la RAM sin molestar a la CPU. ]]: Transferencia directa sin intervención continua de la CPU.',
                     'En el DMA ocurre el [[ Robo de Ciclos | El controlador de DMA le quita el control del bus a la CPU por un ciclo para mover un dato. ]], lo que frena un poquito al micro pero gana eficiencia total.'
                 ],
-                highlight: 'DMA es la única forma de mover grandes volúmenes de datos (ej. un video del disco a RAM) sin incendiar la CPU.'
+                highlight: 'DMA es la única forma de mover grandes volúmenes de datos (ej. un video del disco a RAM) sin saturar la CPU.'
             }
         },
         {
@@ -45,14 +45,14 @@ export const module6: Module = {
                     'Se busca llenar los datos por [[ Cilindros | Conjunto de pistas que están en la misma posición vertical en todos los platos. ]] para minimizar el movimiento del cabezal.',
                     'La fórmula para pasar de físico a bloque es: [[ b = s + ns * (h + c * np) | Fórmula de mapeo donde b es el bloque, s el sector, ns sectores por pista, h la cabeza, c el cilindro y np superficies. ]].'
                 ],
-                highlight: 'Minimizar el movimiento del cabezal (Seek Time) es el objetivo de vida de cualquier driver de disco.'
+                highlight: 'Minimizar el movimiento del cabezal (Seek Time) es el principal objetivo de la planificación de disco.'
             }
         },
         {
             id: 'file-system-parts',
             title: 'Anatomía de un File System',
             content: {
-                description: 'Un disco sin File System es solo una bolsa de bits. Necesitamos estructura.',
+                description: 'Un disco sin File System es solo una secuencia de bits sin organización; se necesita una estructura para gestionar archivos.',
                 items: [
                     'El disco se divide en áreas: [[ FDA | Fixed Data Area: área de gestión fija que contiene metadatos del sistema. ]], Área de Catálogo (Directorios) y Área de Datos.',
                     'La [[ Administración del espacio libre | Métodos como Bitmaps o Listas Ligadas para saber qué partes del disco no tienen dueño. ]] es vital para no pisar archivos.',

@@ -2,15 +2,15 @@ import { Module } from '../types';
 
 export const module4: Module = {
     id: '4',
-    title: 'Concurrencia: ¡Muchachos, no se traben!',
+    title: 'Concurrencia: Coordinación sin Bloqueos',
     unit: 'Unidad 4: Concurrencia y Mecanismos de Sincronización',
-    advancedFocus: 'Semáforos, IPC y el Algoritmo del Banquero. Si el Banquero te dice que no, ni se te ocurra pedirle un recurso más.',
+    advancedFocus: 'Semáforos, IPC y el Algoritmo del Banquero: las herramientas clave para coordinar procesos y prevenir deadlocks.',
     topics: [
         {
             id: 'contextos',
             title: 'Contextos: ¿Juntos o Amontonados?',
             content: {
-                description: 'Antes de meternos con semáforos, hay que entender cómo "viven" los procesos en el tiempo. No es lo mismo ir uno atrás del otro que intentar hacer todo a la vez.\n\nImaginá que estás cocinando un asado para los pibes:',
+                description: 'Antes de meternos con semáforos, hay que entender cómo "viven" los procesos en el tiempo. No es lo mismo ir uno atrás del otro que intentar hacer todo a la vez.\n\nImaginá que estás preparando un asado:',
                 items: [
                     '**Secuencialidad**: Sos vos solo haciendo todo en orden. Primero prendés el fuego, cuando el fuego está listo ponés la carne, cuando la carne está lista servís. Si te olvidaste el carbón, todo se frena hasta que vuelvas.',
                     '**Concurrencia**: Sos vos solo pero con 5 platos a la vez. Ponés la carne, mientras se hace cortás la ensalada, mientras cortás chequeás el fuego. No estás haciendo dos cosas al mismo tiempo (tenés dos manos nada más), pero vas saltando tan rápido entre tareas que parece que sí.',
@@ -31,17 +31,17 @@ export const module4: Module = {
                     'Condición de Carrera: El bug más difícil de encontrar. El resultado cambia según quién ganó la "carrera" por llegar primero al recurso.',
                     'Exclusión Mutua: El principio sagrado. Si yo estoy usando la variable `saldo`, vos esperás afuera hasta que yo termine.'
                 ],
-                highlight: 'La sincronización es el patovica que cuida la puerta de la Sección Crítica para que no entre más de uno a la vez.'
+                highlight: 'La sincronización controla el acceso a la Sección Crítica para garantizar que no entre más de un proceso a la vez.'
             }
         },
         {
             id: 'carrera',
             title: 'Condiciones de Carrera y Bernstein',
             content: {
-                description: 'Las condiciones de carrera son el "efecto Mandela" de los sistemas operativos. Vos jurás que la variable valía 10, pero de repente vale 5 porque otro proceso se metió en el medio mientras vos pestañeabas.\n\nEs como cuando dos personas intentan lavar la ropa al mismo tiempo: uno mete la ropa blanca y el otro mete un jean azul sin mirar. El resultado final depende de quién llegó primero al lavarropas.',
+                description: 'En una condición de carrera, una variable que debería valer 10 termina valiendo 5 porque otro proceso la modificó en medio de tu operación.\n\nEs como cuando dos personas intentan lavar la ropa al mismo tiempo: uno mete la ropa blanca y el otro mete un jean azul sin mirar. El resultado final depende de quién llegó primero al lavarropas.',
                 code: {
                     language: 'C (POSIX Threads)',
-                    snippet: '// Che, mirá este código... ¿Qué pasa si lo corremos así nomás? \n// ¿La cazás?\n\n#include <pthread.h>\n#include <stdio.h>\n\nint contador = 0;\n\nvoid* sumar(void* arg) {\n    for (int i = 0; i < 100000; i++) {\n        contador++; // Sección Crítica sin protección\n    }\n    return NULL;\n}\n\nint main() {\n    pthread_t h1, h2;\n    pthread_create(&h1, NULL, sumar, NULL);\n    pthread_create(&h2, NULL, sumar, NULL);\n    pthread_join(h1, NULL);\n    pthread_join(h2, NULL);\n    printf("Resultado esperado: 200000\\n");\n    printf("Resultado real: %d\\n", contador);\n    return 0;\n}',
+                    snippet: '// ¿Qué pasa si ejecutamos este código sin sincronización?\n\n#include <pthread.h>\n#include <stdio.h>\n\nint contador = 0;\n\nvoid* sumar(void* arg) {\n    for (int i = 0; i < 100000; i++) {\n        contador++; // Sección Crítica sin protección\n    }\n    return NULL;\n}\n\nint main() {\n    pthread_t h1, h2;\n    pthread_create(&h1, NULL, sumar, NULL);\n    pthread_create(&h2, NULL, sumar, NULL);\n    pthread_join(h1, NULL);\n    pthread_join(h2, NULL);\n    printf("Resultado esperado: 200000\\n");\n    printf("Resultado real: %d\\n", contador);\n    return 0;\n}',
                     revealQuestion: "¿Qué muestra la consola?",
                     revealAnswer: "¡No sabemos! Es indeterminado. El resultado será menor a 200.000 porque los hilos se pisan al incrementar."
                 },
@@ -58,7 +58,7 @@ export const module4: Module = {
             id: 'semaforos',
             title: 'Semáforos 🚦',
             content: {
-                description: 'El mecanismo de sincronización por excelencia inventado por Dijkstra. Es un entero con esteroides que sirve para que los procesos hagan fila de forma civilizada.\n\nImaginalo como el sistema de turnos de una carnicería: si no hay número, no te atienden, y si el carnicero está ocupado (valor = 0), te tenés que quedar sentado esperando.',
+                description: 'El mecanismo de sincronización por excelencia inventado por Dijkstra. Es una variable entera protegida por operaciones atómicas que coordina el acceso ordenado de los procesos.\n\nImaginalo como el sistema de turnos de una carnicería: si no hay número, no te atienden, y si el carnicero está ocupado (valor = 0), te tenés que quedar sentado esperando.',
                 items: [
                     'Operación P (Wait): Intenta decrementar. Si es 0, el proceso se bloquea en una cola de espera.',
                     'Operación V (Signal): Incrementa el valor. Si había procesos esperando, despierta a uno (lo pasa a LISTO).',
@@ -86,12 +86,12 @@ export const module4: Module = {
             id: 'deadlocks',
             title: 'Bloqueos (Deadlocks)',
             content: {
-                description: 'El deadlock es el "duelo mexicano" (Mexican Standoff) de la computación. Dos procesos se apuntan con un recurso y ninguno quiere soltar el suyo para que el otro pueda avanzar.\n\nEs el clásico: "Para tener experiencia necesito laburo, pero para tener laburo necesito experiencia". Te quedás trabado en un loop infinito de miseria.',
+                description: 'Un deadlock ocurre cuando dos o más procesos retienen recursos y esperan indefinidamente que otro libere el recurso que necesitan para avanzar.\n\nEs similar al dilema clásico: "para tener experiencia necesito trabajo, pero para tener trabajo necesito experiencia". Ninguno puede dar el primer paso.',
                 items: [
                     'Exclusión Mutua: El recurso es de uso único (ej: una impresora).',
                     'Posesión y Espera: Tengo algo y pido más sin soltar lo que ya tengo.',
                     'No Expropiación: El SO no me puede sacar el recurso por la fuerza.',
-                    'Espera Circular: El proceso A espera al B, el B al C, y el C al A. Game Over.'
+                    'Espera Circular: El proceso A espera al B, el B al C, y el C al A.'
                 ],
                 highlight: 'Algoritmo del Banquero: Una estrategia de detección para evitar entrar en un "estado inseguro".'
             }
