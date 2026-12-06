@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { learningPlan } from "@/lib/data/learningPlan";
 import { cn } from "@/lib/utils";
-import { BookOpen, Terminal, Activity, Cpu, Share2, Database, HardDrive, ChevronDown, PanelLeftClose, Monitor, Search, X } from "lucide-react";
+import { BookOpen, Terminal, Activity, Cpu, Share2, Database, HardDrive, ChevronDown, PanelLeftClose, Monitor, Search, X, FlaskConical } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSidebar } from "./SidebarContext";
@@ -284,6 +284,43 @@ export function Sidebar() {
                                 </div>
                             );
                         })}
+                        <div className="pt-4 mt-4 border-t border-border/60">
+                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">
+                                Parte Práctica
+                            </div>
+                            <Link
+                                href="/practica"
+                                className={cn(
+                                    "group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200",
+                                    pathname === "/practica"
+                                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20"
+                                        : "hover:bg-muted text-foreground/70 hover:text-foreground"
+                                )}
+                            >
+                                <FlaskConical className={cn("w-5 h-5 flex-shrink-0", pathname === "/practica" ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary")} />
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-[10px] opacity-70 uppercase font-bold truncate">
+                                        Ejercicios Interactivos
+                                    </div>
+                                    <div className="text-sm font-medium truncate">
+                                        Parte Práctica
+                                    </div>
+                                </div>
+                            </Link>
+                            <div className="ml-7 border-l-2 border-primary/10 pl-4 py-1 mt-1 flex flex-col gap-1">
+                                <Link
+                                    href="/practica/semaforos"
+                                    className={cn(
+                                        "text-xs py-1.5 transition-colors hover:underline decoration-primary/30 underline-offset-4",
+                                        pathname === "/practica/semaforos"
+                                            ? "text-primary font-bold"
+                                            : "text-muted-foreground hover:text-primary"
+                                    )}
+                                >
+                                    🚦 Ejercicios de Semáforos
+                                </Link>
+                            </div>
+                        </div>
                     </>
                 ) : (
                     <>

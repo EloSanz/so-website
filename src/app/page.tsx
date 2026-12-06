@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { learningPlan } from "@/lib/data/learningPlan";
-import { ChevronRight, Terminal, BookOpen, Activity, Cpu, Share2, Database, HardDrive, ArrowRight, ExternalLink, Heart, GraduationCap } from "lucide-react";
+import { ChevronRight, Terminal, BookOpen, Activity, Cpu, Share2, Database, HardDrive, ArrowRight, ExternalLink, Heart, GraduationCap, FlaskConical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const icons = [BookOpen, Activity, Cpu, Share2, Database, HardDrive];
@@ -76,7 +76,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
           <Link
             href="/modules/1"
             className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-foreground text-background font-bold hover:scale-[1.02] transition-all shadow-xl shadow-foreground/10"
@@ -85,10 +85,11 @@ export default function Home() {
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            href="/modules/1"
-            className="px-8 py-4 rounded-2xl bg-muted font-bold hover:bg-border transition-colors border border-border/50"
+            href="/practica"
+            className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-primary/10 text-primary font-bold hover:bg-primary/20 transition-colors border border-primary/20"
           >
-            ¿De qué va la materia?
+            <FlaskConical className="w-4 h-4" />
+            Parte Práctica
           </Link>
         </div>
       </div>
