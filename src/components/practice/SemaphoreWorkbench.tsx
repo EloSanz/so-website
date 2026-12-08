@@ -19,7 +19,9 @@ import {
     Unlock,
     ArrowRight,
     Database,
-    ShieldAlert
+    ShieldAlert,
+    MapPin,
+    ArrowDown
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -30,7 +32,9 @@ import {
 } from '@/lib/data/practice/semaphores';
 import {
     CheckResult,
+    PrisonZoneState,
     TraceStep,
+    evaluatePipelineSolution,
     evaluateSemaphoreSolution
 } from '@/lib/utils/semaphoreEngine';
 
@@ -42,6 +46,22 @@ function createEmptyPrimitives(exercise: SemaphoreExercise): ProcessPrimitives[]
         beforeRC: beforeEmpty,
         afterRC: afterEmpty
     }));
+}
+
+function createEmptyPipelinePrimitives(
+    exercise: SemaphoreExercise
+): Record<string, Record<string, string>> {
+    const result: Record<string, Record<string, string>> = {};
+    const slots = exercise.pipelineConfig?.slots ?? [];
+    for (const proc of exercise.processes) {
+        result[proc] = {};
+        for (const slot of slots) {
+            if (slot.type !== 'action') {
+                result[proc][slot.id] = '';
+            }
+        }
+    }
+    return result;
 }
 
 function createDefaultSemaphores(exercise: SemaphoreExercise): SemaphoreInit[] {
@@ -67,6 +87,9 @@ export function SemaphoreWorkbench() {
     const [primitives, setPrimitives] = useState<ProcessPrimitives[]>(() =>
         createEmptyPrimitives(exercise)
     );
+    const [pipelinePrimitives, setPipelinePrimitives] = useState<
+        Record<string, Record<string, string>>
+    >(() => createEmptyPipelinePrimitives(exercise));
     const [semaphores, setSemaphores] = useState<SemaphoreInit[]>(() =>
         createDefaultSemaphores(exercise)
     );
@@ -86,6 +109,7 @@ export function SemaphoreWorkbench() {
         const nextEx = semaphoreExercises[idx];
         setSelectedIdx(idx);
         setPrimitives(createEmptyPrimitives(nextEx));
+        setPipelinePrimitives(createEmptyPipelinePrimitives(nextEx));
         setSemaphores(createDefaultSemaphores(nextEx));
         setRevealedHints(0);
         setCheckResult(null);
@@ -97,6 +121,7 @@ export function SemaphoreWorkbench() {
 
     const handleClear = () => {
         setPrimitives(createEmptyPrimitives(exercise));
+        setPipelinePrimitives(createEmptyPipelinePrimitives(exercise));
         setSemaphores(createDefaultSemaphores(exercise));
         setCheckResult(null);
         setAnimSource(null);
@@ -133,6 +158,17 @@ export function SemaphoreWorkbench() {
         );
     };
 
+    const updatePipelineSlot = (proc: string, slotId: string, value: string) => {
+        invalidateSimulation();
+        setPipelinePrimitives((prev) => ({
+            ...prev,
+            [proc]: {
+                ...(prev[proc] ?? {}),
+                [slotId]: value
+            }
+        }));
+    };
+
     const updateSemaphoreName = (idx: number, name: string) => {
         invalidateSimulation();
         setSemaphores((prev) => prev.map((s, i) => (i === idx ? { ...s, name } : s)));
@@ -158,7 +194,10 @@ export function SemaphoreWorkbench() {
 
     const handleCheck = () => {
         setIsPlaying(false);
-        const result = evaluateSemaphoreSolution(exercise, semaphores, primitives, 2);
+        const result =
+            exercise.kind === 'pipeline'
+                ? evaluatePipelineSolution(exercise, semaphores, pipelinePrimitives)
+                : evaluateSemaphoreSolution(exercise, semaphores, primitives, 2);
         setCheckResult(result);
         if (result.trace.length > 0) {
             setAnimSource('user');
@@ -174,8 +213,26 @@ export function SemaphoreWorkbench() {
     const handleShowModelAnimation = () => {
         setIsPlaying(false);
         const modelSems = exercise.modelSolution.semaphores.map((s) => ({ ...s }));
-        const modelPrims = exercise.modelSolution.primitives.map((p) => ({ ...p }));
         setSemaphores(modelSems);
+
+        if (exercise.kind === 'pipeline' && exercise.modelSolution.pipelinePrimitives) {
+            const clonedPipe: Record<string, Record<string, string>> = {};
+            for (const [proc, slotsMap] of Object.entries(
+                exercise.modelSolution.pipelinePrimitives
+            )) {
+                clonedPipe[proc] = { ...slotsMap };
+            }
+            setPipelinePrimitives(clonedPipe);
+            const result = evaluatePipelineSolution(exercise, modelSems, clonedPipe);
+            setCheckResult(null);
+            setAnimSource('model');
+            setTrace(result.trace);
+            setStepIdx(0);
+            setIsPlaying(true);
+            return;
+        }
+
+        const modelPrims = exercise.modelSolution.primitives.map((p) => ({ ...p }));
         setPrimitives(modelPrims);
 
         const result = evaluateSemaphoreSolution(exercise, modelSems, modelPrims, 2);
@@ -224,8 +281,19 @@ export function SemaphoreWorkbench() {
 
     const currentStep: TraceStep | null = trace.length > 0 ? trace[stepIdx] ?? null : null;
     const isPC = exercise.kind === 'producer-consumer';
+    const isPipeline = exercise.kind === 'pipeline';
     const pcCfg = exercise.producerConsumerConfig;
+    const pipeCfg = exercise.pipelineConfig;
     const bufferItems = currentStep?.bufferItems ?? [];
+    const zoneState: PrisonZoneState = currentStep?.zoneState ?? {
+        patio1: [],
+        patio2: [],
+        patio3: [],
+        pasillo: [],
+        patioPrincipal: [],
+        salaInmunizacion: [],
+        enfermeria: []
+    };
 
     return (
         <div className="space-y-8">
@@ -297,6 +365,14 @@ export function SemaphoreWorkbench() {
                                 · Acceso exclusivo (1 proceso a la vez)
                             </span>
                         )}
+                        {isPipeline && pipeCfg && (
+                            <span className="text-xs font-semibold text-muted-foreground">
+                                Flujo:{' '}
+                                <span className="font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded-md">
+                                    Patio (3) → Pasillo (1) → Patio Princ (5, máx 2/pab) → Inmu (1) → Enfermería
+                                </span>
+                            </span>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -364,6 +440,95 @@ export function SemaphoreWorkbench() {
                     </div>
 
                     <div className="overflow-x-auto">
+                        {isPipeline && pipeCfg ? (
+                            <div
+                                className="grid gap-2.5 min-w-[340px]"
+                                style={{
+                                    gridTemplateColumns: `repeat(${exercise.processes.length}, minmax(0, 1fr))`
+                                }}
+                            >
+                                {exercise.processes.map((proc) => {
+                                    const isActiveProc = currentStep?.activeProcess === proc;
+                                    const isBlockedAttempt =
+                                        isActiveProc && currentStep?.phase === 'blocked-attempt';
+
+                                    return (
+                                        <div
+                                            key={proc}
+                                            className={cn(
+                                                'rounded-2xl border p-2 flex flex-col gap-1.5 transition-all duration-300',
+                                                isBlockedAttempt
+                                                    ? 'border-red-500/70 bg-red-500/5'
+                                                    : isActiveProc
+                                                    ? 'border-primary bg-primary/5'
+                                                    : 'border-border bg-muted/20'
+                                            )}
+                                        >
+                                            <div className="text-center text-xs font-black tracking-tight py-1 text-foreground">
+                                                {proc}
+                                            </div>
+                                            {pipeCfg.slots.map((slot) => {
+                                                const isActiveSlot =
+                                                    isActiveProc &&
+                                                    currentStep?.activeSlotId === slot.id;
+
+                                                if (slot.type === 'action') {
+                                                    return (
+                                                        <div
+                                                            key={slot.id}
+                                                            className={cn(
+                                                                'py-1.5 px-1 rounded-lg text-center font-mono text-[11px] font-bold border transition-all',
+                                                                isActiveSlot
+                                                                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                                                                    : 'bg-muted/70 text-muted-foreground border-border/60'
+                                                            )}
+                                                        >
+                                                            {slot.label}
+                                                        </div>
+                                                    );
+                                                }
+
+                                                const val = pipelinePrimitives[proc]?.[slot.id] ?? '';
+                                                const isSlotP =
+                                                    isActiveSlot && currentStep?.phase === 'P';
+                                                const isSlotV =
+                                                    isActiveSlot && currentStep?.phase === 'V';
+                                                const isSlotBlocked =
+                                                    isActiveSlot &&
+                                                    currentStep?.phase === 'blocked-attempt';
+
+                                                return (
+                                                    <input
+                                                        key={slot.id}
+                                                        type="text"
+                                                        value={val}
+                                                        onChange={(e) =>
+                                                            updatePipelineSlot(
+                                                                proc,
+                                                                slot.id,
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                        placeholder={slot.placeholder}
+                                                        aria-label={`${proc} ${slot.id}`}
+                                                        className={cn(
+                                                            'w-full text-center font-mono text-[11px] sm:text-xs py-1 px-1 rounded-lg border transition-all focus:outline-none focus:ring-2 focus:ring-primary/30',
+                                                            isSlotBlocked
+                                                                ? 'bg-red-500/20 border-red-500 text-red-700 dark:text-red-300 font-bold'
+                                                                : isSlotP
+                                                                ? 'bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300 font-bold'
+                                                                : isSlotV
+                                                                ? 'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold'
+                                                                : 'bg-background border-border text-foreground placeholder:text-muted-foreground/35'
+                                                        )}
+                                                    />
+                                                );
+                                            })}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
                         <div
                             className="grid gap-3 min-w-[300px]"
                             style={{
@@ -536,6 +701,7 @@ export function SemaphoreWorkbench() {
                                 );
                             })}
                         </div>
+                        )}
                     </div>
                 </div>
 
@@ -678,9 +844,198 @@ export function SemaphoreWorkbench() {
                     </div>
                 </div>
 
-                {/* Panel 3: Orden de Ejecución (secuencia) O Buffer Visual (Productor-Consumidor) */}
+                {/* Panel 3: Orden de Ejecución, Buffer Visual o Mapa de la Penitenciaría */}
                 <div className="xl:col-span-3 p-5 md:p-6 rounded-3xl bg-card border border-border space-y-4">
-                    {isPC && pcCfg ? (
+                    {isPipeline && pipeCfg ? (
+                        <>
+                            <div>
+                                <h3 className="text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                                    <MapPin className="w-4 h-4 text-primary" />
+                                    Mapa de Zonas
+                                </h3>
+                                <p className="text-xs text-muted-foreground">
+                                    Ocupación en vivo
+                                </p>
+                            </div>
+
+                            <div className="space-y-2">
+                                {/* 3 Patios propios */}
+                                <div className="grid grid-cols-3 gap-1.5">
+                                    {[
+                                        { label: 'Patio P1', items: zoneState.patio1 },
+                                        { label: 'Patio P2', items: zoneState.patio2 },
+                                        { label: 'Patio P3', items: zoneState.patio3 }
+                                    ].map((patio) => (
+                                        <div
+                                            key={patio.label}
+                                            className={cn(
+                                                'p-2 rounded-xl border text-center space-y-1 transition-colors',
+                                                patio.items.length > 0
+                                                    ? 'bg-primary/10 border-primary/40'
+                                                    : 'bg-muted/30 border-border'
+                                            )}
+                                        >
+                                            <div className="text-[10px] font-bold text-muted-foreground">
+                                                {patio.label}
+                                            </div>
+                                            <div className="text-[10px] font-mono font-black text-foreground">
+                                                {patio.items.length}/{pipeCfg.zoneCapacities.patioEach}
+                                            </div>
+                                            {patio.items.length > 0 && (
+                                                <div className="flex flex-wrap justify-center gap-0.5">
+                                                    {patio.items.map((id) => (
+                                                        <span
+                                                            key={id}
+                                                            className="px-1 py-0.5 rounded bg-primary text-primary-foreground font-mono text-[9px] font-bold"
+                                                        >
+                                                            {id}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="flex justify-center">
+                                    <ArrowDown className="w-3.5 h-3.5 text-muted-foreground/50" />
+                                </div>
+
+                                {/* Pasillo central */}
+                                <div
+                                    className={cn(
+                                        'p-2.5 rounded-xl border space-y-1 transition-colors',
+                                        zoneState.pasillo.length > 0
+                                            ? 'bg-amber-500/10 border-amber-500/40'
+                                            : 'bg-muted/30 border-border'
+                                    )}
+                                >
+                                    <div className="flex items-center justify-between text-[11px] font-bold">
+                                        <span>Pasillo central</span>
+                                        <span className="font-mono">
+                                            {zoneState.pasillo.length}/{pipeCfg.zoneCapacities.pasillo}
+                                        </span>
+                                    </div>
+                                    {zoneState.pasillo.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {zoneState.pasillo.map((id) => (
+                                                <span
+                                                    key={id}
+                                                    className="px-1.5 py-0.5 rounded-md bg-amber-500 text-white font-mono text-[10px] font-bold"
+                                                >
+                                                    {id}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex justify-center">
+                                    <ArrowDown className="w-3.5 h-3.5 text-muted-foreground/50" />
+                                </div>
+
+                                {/* Patio principal */}
+                                <div
+                                    className={cn(
+                                        'p-2.5 rounded-xl border space-y-1.5 transition-colors',
+                                        zoneState.patioPrincipal.length > 0
+                                            ? 'bg-primary/10 border-primary/40'
+                                            : 'bg-muted/30 border-border'
+                                    )}
+                                >
+                                    <div className="flex items-center justify-between text-[11px] font-bold">
+                                        <span>Patio principal</span>
+                                        <span className="font-mono">
+                                            {zoneState.patioPrincipal.length}/
+                                            {pipeCfg.zoneCapacities.patioPrincipalTotal}
+                                        </span>
+                                    </div>
+                                    <div className="text-[10px] text-muted-foreground">
+                                        Máx. {pipeCfg.zoneCapacities.patioPrincipalPerPavilion} por pabellón
+                                    </div>
+                                    {zoneState.patioPrincipal.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {zoneState.patioPrincipal.map((id) => (
+                                                <span
+                                                    key={id}
+                                                    className="px-1.5 py-0.5 rounded-md bg-primary text-primary-foreground font-mono text-[10px] font-bold"
+                                                >
+                                                    {id}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex justify-center">
+                                    <ArrowDown className="w-3.5 h-3.5 text-muted-foreground/50" />
+                                </div>
+
+                                {/* Sala de inmunización */}
+                                <div
+                                    className={cn(
+                                        'p-2.5 rounded-xl border space-y-1 transition-colors',
+                                        zoneState.salaInmunizacion.length > 0
+                                            ? 'bg-purple-500/10 border-purple-500/40'
+                                            : 'bg-muted/30 border-border'
+                                    )}
+                                >
+                                    <div className="flex items-center justify-between text-[11px] font-bold">
+                                        <span>Sala de inmunización</span>
+                                        <span className="font-mono">
+                                            {zoneState.salaInmunizacion.length}/
+                                            {pipeCfg.zoneCapacities.salaInmunizacion}
+                                        </span>
+                                    </div>
+                                    {zoneState.salaInmunizacion.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {zoneState.salaInmunizacion.map((id) => (
+                                                <span
+                                                    key={id}
+                                                    className="px-1.5 py-0.5 rounded-md bg-purple-500 text-white font-mono text-[10px] font-bold"
+                                                >
+                                                    {id}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex justify-center">
+                                    <ArrowDown className="w-3.5 h-3.5 text-muted-foreground/50" />
+                                </div>
+
+                                {/* Enfermería */}
+                                <div
+                                    className={cn(
+                                        'p-2.5 rounded-xl border space-y-1 transition-colors',
+                                        zoneState.enfermeria.length > 0
+                                            ? 'bg-emerald-500/10 border-emerald-500/40'
+                                            : 'bg-muted/30 border-border'
+                                    )}
+                                >
+                                    <div className="flex items-center justify-between text-[11px] font-bold">
+                                        <span>Enfermería</span>
+                                        <span className="font-mono">
+                                            {zoneState.enfermeria.length} / ∞
+                                        </span>
+                                    </div>
+                                    {zoneState.enfermeria.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {zoneState.enfermeria.map((id) => (
+                                                <span
+                                                    key={id}
+                                                    className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white font-mono text-[10px] font-bold"
+                                                >
+                                                    {id}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </>
+                    ) : isPC && pcCfg ? (
                         <>
                             <div className="flex items-center justify-between">
                                 <div>

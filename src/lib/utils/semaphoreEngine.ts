@@ -6,11 +6,22 @@ export type ParsedOp = {
     raw: string;
 };
 
+export interface PrisonZoneState {
+    patio1: string[];
+    patio2: string[];
+    patio3: string[];
+    pasillo: string[];
+    patioPrincipal: string[];
+    salaInmunizacion: string[];
+    enfermeria: string[];
+}
+
 export interface TraceStep {
     index: number;
     phase: 'init' | 'check' | 'P' | 'RC' | 'V' | 'blocked-attempt' | 'error' | 'done';
     activeProcess?: string;
     activeLineIndex?: number;
+    activeSlotId?: string;
     activeSemaphore?: string;
     delta?: -1 | 1;
     semaphoreValues: Record<string, number>;
@@ -18,6 +29,7 @@ export interface TraceStep {
     blockedProcesses: string[];
     readyProcesses: string[];
     bufferItems?: string[];
+    zoneState?: PrisonZoneState;
     message: string;
 }
 
@@ -746,6 +758,514 @@ function buildProducerConsumerTrace(
         message: isSolutionValid
             ? `¡Escenario completado! Se demostró bloqueo con buffer vacío, producción libre entre ${producers.join(' y ')}, bloqueo con buffer lleno (${bufferCapacity}/${bufferCapacity}) y consumo seguro.`
             : 'La traza terminó, pero revisá las advertencias del verificador (exclusión mutua o riesgo de deadlock).'
+    });
+
+    return trace;
+}
+
+/**
+ * Evaluates multi-stage pipeline exercises (e.g., Penitenciaría Estatal).
+ */
+export function evaluatePipelineSolution(
+    exercise: SemaphoreExercise,
+    semaphores: SemaphoreInit[],
+    pipelinePrimitives: Record<string, Record<string, string>>
+): CheckResult {
+    const cfg = exercise.pipelineConfig;
+    if (!cfg) {
+        return {
+            ok: false,
+            summary: 'Configuración de ejercicio inválida.',
+            details: [],
+            trace: []
+        };
+    }
+
+    const errors: string[] = [];
+    const cleanedSems = semaphores
+        .map((s) => ({ name: s.name.trim(), initialValue: s.initialValue }))
+        .filter((s) => s.name.length > 0);
+
+    if (cleanedSems.length === 0) {
+        return {
+            ok: false,
+            summary: 'Falta definir los semáforos.',
+            details: ['Agregá los semáforos y sus valores iniciales en la tabla.'],
+            trace: []
+        };
+    }
+
+    const semMap: Record<string, number> = {};
+    for (const sem of cleanedSems) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(sem.name)) {
+            errors.push(`Nombre de semáforo inválido: "${sem.name}".`);
+            continue;
+        }
+        if (sem.name in semMap) {
+            errors.push(`El semáforo "${sem.name}" está duplicado en la tabla.`);
+            continue;
+        }
+        if (!Number.isInteger(sem.initialValue) || sem.initialValue < 0) {
+            errors.push(`El valor inicial de "${sem.name}" debe ser un entero >= 0.`);
+            continue;
+        }
+        semMap[sem.name] = sem.initialValue;
+    }
+
+    // Parse every P/V slot for every process
+    const parsedSlots: Record<string, Record<string, ParsedOp>> = {};
+    for (const proc of exercise.processes) {
+        parsedSlots[proc] = {};
+        const procMap = pipelinePrimitives[proc] ?? {};
+        for (const slot of cfg.slots) {
+            if (slot.type === 'action') continue;
+            const raw = (procMap[slot.id] ?? '').trim();
+            if (!raw) {
+                errors.push(`${proc}: falta completar la primitiva ${slot.type}() en la fila "${slot.id}".`);
+                continue;
+            }
+            const res = parsePrimitives(raw, slot.type);
+            if (res.error || res.ops.length !== 1) {
+                errors.push(`${proc} (${slot.id}): ${res.error ?? `escribí una única primitiva ${slot.type}(sem).`}`);
+                continue;
+            }
+            const op = res.ops[0];
+            if (!(op.semaphore in semMap)) {
+                errors.push(`${proc}: el semáforo "${op.semaphore}" en ${op.raw} no está declarado en la tabla.`);
+                continue;
+            }
+            parsedSlots[proc][slot.id] = op;
+        }
+    }
+
+    if (errors.length > 0) {
+        return {
+            ok: false,
+            summary: 'Hay errores de definición o sintaxis antes de verificar.',
+            details: errors.slice(0, 8),
+            trace: []
+        };
+    }
+
+    // Stage definitions for Penitenciaría:
+    // Stage 0: [p_patio] -> act_patio -> []
+    // Stage 1: [p_pasillo] -> act_pasillo -> [v_patio]
+    // Stage 2: [p_ip, p_pp] -> act_pp -> [v_pasillo]
+    // Stage 3: [p_si] -> act_si -> [v_pp, v_ip]
+    // Stage 4: [] -> act_enf -> [v_si]
+    const stageDefs = [
+        { pre: ['p_patio'], action: 'act_patio', post: [] as string[] },
+        { pre: ['p_pasillo'], action: 'act_pasillo', post: ['v_patio'] },
+        { pre: ['p_ip', 'p_pp'], action: 'act_pp', post: ['v_pasillo'] },
+        { pre: ['p_si'], action: 'act_si', post: ['v_pp', 'v_ip'] },
+        { pre: [] as string[], action: 'act_enf', post: ['v_si'] }
+    ];
+
+    const getPreOps = (proc: string, stage: number) =>
+        stageDefs[stage].pre.map((id) => parsedSlots[proc][id]);
+    const getPostOps = (proc: string, stage: number) =>
+        stageDefs[stage].post.map((id) => parsedSlots[proc][id]);
+
+    const tryRunStage = (proc: string, stage: number, state: Record<string, number>) => {
+        const pre = getPreOps(proc, stage);
+        if (!canPassAllP(pre, state)) return null;
+        const afterP = applyAllP(pre, state);
+        return applyAllV(getPostOps(proc, stage), afterP);
+    };
+
+    const issues: string[] = [];
+    const caps = cfg.zoneCapacities;
+    const [p1, p2, p3] = exercise.processes;
+
+    // Test 1: Patio capacity (max 3 per pavilion, independent, released on entering pasillo)
+    for (const proc of exercise.processes) {
+        let st = { ...semMap };
+        let entered = 0;
+        for (let i = 0; i < caps.patioEach; i++) {
+            const next = tryRunStage(proc, 0, st);
+            if (!next) {
+                issues.push(`Patio propio (${proc}): solo pudieron salir ${i} internos al patio (deberían poder hasta ${caps.patioEach}).`);
+                break;
+            }
+            st = next;
+            entered++;
+        }
+        if (entered === caps.patioEach) {
+            if (tryRunStage(proc, 0, st)) {
+                issues.push(`Patio propio (${proc}): permitió un ${caps.patioEach + 1}° interno superando el máximo de ${caps.patioEach}.`);
+            }
+            // Move 1 to pasillo -> should free patio slot
+            const afterPasillo = tryRunStage(proc, 1, st);
+            if (!afterPasillo) {
+                issues.push(`Pasillo central: ${proc} no pudo pasar del patio al pasillo cuando el pasillo estaba libre.`);
+            } else if (!tryRunStage(proc, 0, afterPasillo)) {
+                issues.push(`Patio propio (${proc}): al pasar un interno al pasillo, no se liberó el lugar en el patio (revisá V() tras entrar al pasillo).`);
+            }
+        }
+    }
+
+    // Test 2: Pasillo central mutual exclusion (max 1 across all pavilions)
+    {
+        let st = { ...semMap };
+        const s0 = tryRunStage(p1, 0, st);
+        const s1 = s0 ? tryRunStage(p1, 1, s0) : null;
+        const p2Patio = s1 ? tryRunStage(p2, 0, s1) : null;
+        if (p2Patio) {
+            if (tryRunStage(p2, 1, p2Patio)) {
+                issues.push(`Pasillo central: permitió entrar a ${p2} mientras ${p1} todavía estaba en el pasillo (máximo 1 persona).`);
+            }
+            const p1InPP = tryRunStage(p1, 2, p2Patio);
+            if (!p1InPP) {
+                issues.push(`Patio principal: ${p1} no pudo pasar del pasillo al patio principal cuando estaba vacío.`);
+            } else if (!tryRunStage(p2, 1, p1InPP)) {
+                issues.push(`Pasillo central: cuando ${p1} entró al patio principal, no liberó el pasillo para ${p2} (revisá V(PC)).`);
+            }
+        }
+    }
+
+    // Test 3: Patio principal max 2 per pavilion
+    for (const proc of exercise.processes) {
+        let st = { ...semMap };
+        let inPP = 0;
+        for (let i = 0; i < caps.patioPrincipalPerPavilion; i++) {
+            const a = tryRunStage(proc, 0, st);
+            const b = a ? tryRunStage(proc, 1, a) : null;
+            const c = b ? tryRunStage(proc, 2, b) : null;
+            if (!c) {
+                issues.push(`Patio principal (${proc}): solo pudieron ingresar ${i} internos del mismo pabellón (deberían poder hasta ${caps.patioPrincipalPerPavilion}).`);
+                break;
+            }
+            st = c;
+            inPP++;
+        }
+        if (inPP === caps.patioPrincipalPerPavilion) {
+            const a = tryRunStage(proc, 0, st);
+            const b = a ? tryRunStage(proc, 1, a) : null;
+            if (b && tryRunStage(proc, 2, b)) {
+                issues.push(`Patio principal (${proc}): permitió un ${caps.patioPrincipalPerPavilion + 1}° interno del mismo pabellón (el límite es ${caps.patioPrincipalPerPavilion} por pabellón).`);
+            }
+        }
+    }
+
+    // Test 4: Patio principal max 5 total (2 from P1 + 2 from P2 + 1 from P3 = 5, 2nd from P3 blocked)
+    {
+        let st: Record<string, number> | null = { ...semMap };
+        const batch = [p1, p1, p2, p2, p3];
+        let placed = 0;
+        for (const proc of batch) {
+            if (!st) break;
+            const a = tryRunStage(proc, 0, st);
+            const b = a ? tryRunStage(proc, 1, a) : null;
+            const c = b ? tryRunStage(proc, 2, b) : null;
+            if (!c) {
+                issues.push(`Patio principal (tope global): no se pudo llegar a ${caps.patioPrincipalTotal} internos combinando pabellones (falló en el #${placed + 1} con ${proc}).`);
+                st = null;
+                break;
+            }
+            st = c;
+            placed++;
+        }
+        if (st && placed === caps.patioPrincipalTotal) {
+            const a = tryRunStage(p3, 0, st);
+            const b = a ? tryRunStage(p3, 1, a) : null;
+            if (b && tryRunStage(p3, 2, b)) {
+                issues.push(`Patio principal (tope global): permitió un ${caps.patioPrincipalTotal + 1}° interno superando la capacidad máxima de ${caps.patioPrincipalTotal}.`);
+            }
+        }
+    }
+
+    // Test 5: Sala de inmunización max 1 + release on entering enfermería
+    {
+        let st = { ...semMap };
+        const advanceToPP = (proc: string, s: Record<string, number>) => {
+            const a = tryRunStage(proc, 0, s);
+            const b = a ? tryRunStage(proc, 1, a) : null;
+            return b ? tryRunStage(proc, 2, b) : null;
+        };
+        const after1 = advanceToPP(p1, st);
+        const after2 = after1 ? advanceToPP(p2, after1) : null;
+        if (after2) {
+            const p1InSI = tryRunStage(p1, 3, after2);
+            if (!p1InSI) {
+                issues.push(`Sala de inmunización: ${p1} no pudo pasar desde el patio principal a la sala de inmunización.`);
+            } else {
+                if (tryRunStage(p2, 3, p1InSI)) {
+                    issues.push(`Sala de inmunización: permitió entrar a ${p2} mientras ${p1} todavía estaba adentro (máximo 1 persona).`);
+                }
+                const p1InEnf = tryRunStage(p1, 4, p1InSI);
+                if (!p1InEnf) {
+                    issues.push(`Enfermería: ${p1} no pudo pasar de la sala de inmunización a enfermería.`);
+                } else if (!tryRunStage(p2, 3, p1InEnf)) {
+                    issues.push(`Sala de inmunización: al entrar ${p1} a enfermería, no se liberó la sala para ${p2} (revisá V(SI)).`);
+                }
+            }
+        }
+    }
+
+    // Test 6: Full journey conservation (no semaphore leaks)
+    for (const proc of exercise.processes) {
+        let st: Record<string, number> | null = { ...semMap };
+        for (let s = 0; s < 5; s++) {
+            st = st ? tryRunStage(proc, s, st) : null;
+        }
+        if (!st) {
+            issues.push(`Recorrido completo: ${proc} no logró completar todas las etapas hasta enfermería.`);
+        } else {
+            const leaked = Object.keys(semMap).filter((k) => st![k] !== semMap[k]);
+            if (leaked.length > 0) {
+                issues.push(`Fuga de recursos en ${proc}: al llegar a enfermería, los semáforos (${leaked.join(', ')}) no volvieron a su valor inicial.`);
+            }
+        }
+    }
+
+    const trace = buildPipelineTrace(exercise, semMap, parsedSlots, issues.length === 0);
+
+    if (issues.length > 0) {
+        return {
+            ok: false,
+            summary: 'La solución presenta errores de capacidad o liberación en alguna zona.',
+            details: issues,
+            trace
+        };
+    }
+
+    return {
+        ok: true,
+        summary: '¡Excelente! La sincronización de la penitenciaría cumple todas las capacidades y libera cada zona correctamente.',
+        details: [
+            'Verificado: patios propios (máx. 3), pasillo central (máx. 1), patio principal (máx. 5 total y máx. 2 por pabellón), sala de inmunización (máx. 1) y enfermería sin límite ni fugas de semáforos.'
+        ],
+        trace
+    };
+}
+
+function cloneZones(z: PrisonZoneState): PrisonZoneState {
+    return {
+        patio1: [...z.patio1],
+        patio2: [...z.patio2],
+        patio3: [...z.patio3],
+        pasillo: [...z.pasillo],
+        patioPrincipal: [...z.patioPrincipal],
+        salaInmunizacion: [...z.salaInmunizacion],
+        enfermeria: [...z.enfermeria]
+    };
+}
+
+function buildPipelineTrace(
+    exercise: SemaphoreExercise,
+    semMap: Record<string, number>,
+    parsedSlots: Record<string, Record<string, ParsedOp>>,
+    isSolutionValid: boolean
+): TraceStep[] {
+    const [p1, p2] = exercise.processes;
+    const currentValues: Record<string, number> = { ...semMap };
+    const zones: PrisonZoneState = {
+        patio1: [],
+        patio2: [],
+        patio3: [],
+        pasillo: [],
+        patioPrincipal: [],
+        salaInmunizacion: [],
+        enfermeria: []
+    };
+    const executionOrder: string[] = [];
+    const trace: TraceStep[] = [];
+    let stepIndex = 0;
+
+    const stageDefs = [
+        { pre: ['p_patio'], action: 'act_patio', actionLabel: 'salir al patio', post: [] as string[] },
+        { pre: ['p_pasillo'], action: 'act_pasillo', actionLabel: 'entrar al pasillo', post: ['v_patio'] },
+        { pre: ['p_ip', 'p_pp'], action: 'act_pp', actionLabel: 'entrar patio princ', post: ['v_pasillo'] },
+        { pre: ['p_si'], action: 'act_si', actionLabel: 'entrar sala inmu', post: ['v_pp', 'v_ip'] },
+        { pre: [] as string[], action: 'act_enf', actionLabel: 'entrar enfermería', post: ['v_si'] }
+    ];
+
+    const moveInmate = (inmateId: string, proc: string, stage: number) => {
+        const patioKey = proc === p1 ? 'patio1' : proc === p2 ? 'patio2' : 'patio3';
+        const removeFrom = (arr: string[]) => {
+            const idx = arr.indexOf(inmateId);
+            if (idx !== -1) arr.splice(idx, 1);
+        };
+        if (stage === 0) {
+            zones[patioKey].push(inmateId);
+        } else if (stage === 1) {
+            removeFrom(zones[patioKey]);
+            zones.pasillo.push(inmateId);
+        } else if (stage === 2) {
+            removeFrom(zones.pasillo);
+            zones.patioPrincipal.push(inmateId);
+        } else if (stage === 3) {
+            removeFrom(zones.patioPrincipal);
+            zones.salaInmunizacion.push(inmateId);
+        } else if (stage === 4) {
+            removeFrom(zones.salaInmunizacion);
+            zones.enfermeria.push(inmateId);
+        }
+    };
+
+    trace.push({
+        index: stepIndex++,
+        phase: 'init',
+        semaphoreValues: { ...currentValues },
+        executionOrder: [],
+        blockedProcesses: [],
+        readyProcesses: [...exercise.processes],
+        zoneState: cloneZones(zones),
+        message: 'Estado inicial: todas las zonas están vacías y los semáforos cargados con sus capacidades máximas.'
+    });
+
+    // Instructive scenario showing: normal transit, pasillo block, patio principal 2-per-pavilion block, immunization & enfermería release!
+    const stepsPlan: Array<{ inmate: string; proc: string; stage: number; expectBlocked?: boolean; reason?: string }> = [
+        // P1#1 goes all the way to Patio Principal
+        { inmate: 'P1#1', proc: p1, stage: 0 },
+        { inmate: 'P1#1', proc: p1, stage: 1 },
+        { inmate: 'P1#1', proc: p1, stage: 2 },
+        // P1#2 enters Patio P1 and Pasillo
+        { inmate: 'P1#2', proc: p1, stage: 0 },
+        { inmate: 'P1#2', proc: p1, stage: 1 },
+        // P2#1 enters Patio P2 and tries Pasillo -> BLOCKED (pasillo occupied by P1#2)
+        { inmate: 'P2#1', proc: p2, stage: 0 },
+        { inmate: 'P2#1', proc: p2, stage: 1, expectBlocked: true, reason: 'el pasillo central ya está ocupado por P1#2' },
+        // P1#2 moves to Patio Principal (frees Pasillo! Now 2 from P1 in Patio Principal)
+        { inmate: 'P1#2', proc: p1, stage: 2 },
+        // P2#1 now enters Pasillo and Patio Principal
+        { inmate: 'P2#1', proc: p2, stage: 1 },
+        { inmate: 'P2#1', proc: p2, stage: 2 },
+        // P1#3 enters Patio P1 and Pasillo, then tries Patio Principal -> BLOCKED (already 2 from P1!)
+        { inmate: 'P1#3', proc: p1, stage: 0 },
+        { inmate: 'P1#3', proc: p1, stage: 1 },
+        { inmate: 'P1#3', proc: p1, stage: 2, expectBlocked: true, reason: 'ya hay 2 internos del Pabellón 1 en el patio principal' },
+        // P1#1 moves to Sala de Inmunización (frees PP & IP1!) and then Enfermería (frees SI!)
+        { inmate: 'P1#1', proc: p1, stage: 3 },
+        { inmate: 'P1#1', proc: p1, stage: 4 },
+        // P1#3 can now enter Patio Principal!
+        { inmate: 'P1#3', proc: p1, stage: 2 }
+    ];
+
+    for (const act of stepsPlan) {
+        const def = stageDefs[act.stage];
+        const preOps = def.pre.map((id) => ({ id, op: parsedSlots[act.proc][id] }));
+        const postOps = def.post.map((id) => ({ id, op: parsedSlots[act.proc][id] }));
+
+        const canPass = canPassAllP(
+            preOps.map((x) => x.op),
+            currentValues
+        );
+
+        if (!canPass) {
+            const temp = { ...currentValues };
+            let blockingSlot = preOps[0];
+            for (const item of preOps) {
+                if ((temp[item.op.semaphore] ?? 0) > 0) {
+                    temp[item.op.semaphore] -= 1;
+                } else {
+                    blockingSlot = item;
+                    break;
+                }
+            }
+            trace.push({
+                index: stepIndex++,
+                phase: act.expectBlocked ? 'blocked-attempt' : 'error',
+                activeProcess: act.proc,
+                activeSlotId: blockingSlot?.id,
+                activeSemaphore: blockingSlot?.op.semaphore,
+                semaphoreValues: { ...currentValues },
+                executionOrder: [...executionOrder],
+                blockedProcesses: [act.proc],
+                readyProcesses: [],
+                zoneState: cloneZones(zones),
+                message: act.expectBlocked
+                    ? `${act.inmate} intenta ${blockingSlot.op.raw} para ${def.actionLabel}, pero ${blockingSlot.op.semaphore}=0 → queda correctamente bloqueado (${act.reason}).`
+                    : `${act.inmate} quedó bloqueado inesperadamente en ${blockingSlot.op.raw} (${blockingSlot.op.semaphore}=0).`
+            });
+            if (!act.expectBlocked) return trace;
+            continue;
+        }
+
+        if (act.expectBlocked) {
+            trace.push({
+                index: stepIndex++,
+                phase: 'error',
+                activeProcess: act.proc,
+                activeSlotId: def.action,
+                semaphoreValues: { ...currentValues },
+                executionOrder: [...executionOrder],
+                blockedProcesses: [],
+                readyProcesses: [act.proc],
+                zoneState: cloneZones(zones),
+                message: `Error: ${act.inmate} pudo pasar hacia "${def.actionLabel}" cuando debía bloquearse (${act.reason}).`
+            });
+            return trace;
+        }
+
+        // Execute pre P()
+        for (const item of preOps) {
+            const beforeVal = currentValues[item.op.semaphore];
+            currentValues[item.op.semaphore] = beforeVal - 1;
+            trace.push({
+                index: stepIndex++,
+                phase: 'P',
+                activeProcess: act.proc,
+                activeSlotId: item.id,
+                activeSemaphore: item.op.semaphore,
+                delta: -1,
+                semaphoreValues: { ...currentValues },
+                executionOrder: [...executionOrder],
+                blockedProcesses: [],
+                readyProcesses: [act.proc],
+                zoneState: cloneZones(zones),
+                message: `${act.inmate} ejecuta ${item.op.raw}: ${item.op.semaphore} pasa de ${beforeVal} → ${currentValues[item.op.semaphore]}.`
+            });
+        }
+
+        // Execute action & move inmate on the map
+        moveInmate(act.inmate, act.proc, act.stage);
+        executionOrder.push(`${act.inmate} → ${def.actionLabel}`);
+        trace.push({
+            index: stepIndex++,
+            phase: 'RC',
+            activeProcess: act.proc,
+            activeSlotId: def.action,
+            semaphoreValues: { ...currentValues },
+            executionOrder: [...executionOrder],
+            blockedProcesses: [],
+            readyProcesses: [act.proc],
+            zoneState: cloneZones(zones),
+            message: `${act.inmate} realiza "${def.actionLabel}".`
+        });
+
+        // Execute post V()
+        for (const item of postOps) {
+            const beforeVal = currentValues[item.op.semaphore];
+            currentValues[item.op.semaphore] = beforeVal + 1;
+            trace.push({
+                index: stepIndex++,
+                phase: 'V',
+                activeProcess: act.proc,
+                activeSlotId: item.id,
+                activeSemaphore: item.op.semaphore,
+                delta: 1,
+                semaphoreValues: { ...currentValues },
+                executionOrder: [...executionOrder],
+                blockedProcesses: [],
+                readyProcesses: [act.proc],
+                zoneState: cloneZones(zones),
+                message: `${act.inmate} ejecuta ${item.op.raw}: ${item.op.semaphore} pasa de ${beforeVal} → ${currentValues[item.op.semaphore]}.`
+            });
+        }
+    }
+
+    trace.push({
+        index: stepIndex++,
+        phase: isSolutionValid ? 'done' : 'error',
+        semaphoreValues: { ...currentValues },
+        executionOrder: [...executionOrder],
+        blockedProcesses: [],
+        readyProcesses: [...exercise.processes],
+        zoneState: cloneZones(zones),
+        message: isSolutionValid
+            ? '¡Simulación completada! Se comprobó el bloqueo en pasillo ocupado, el límite de 2 por pabellón en el patio principal, y la liberación al avanzar hacia enfermería.'
+            : 'La traza terminó, pero revisá los errores detectados por el verificador.'
     });
 
     return trace;

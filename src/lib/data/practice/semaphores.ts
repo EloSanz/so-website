@@ -10,7 +10,14 @@ export interface ProcessPrimitives {
     afterRC: string;  // Supports multiple lines, e.g., "V(M)\nV(D)"
 }
 
-export type ExerciseKind = 'sequence' | 'producer-consumer';
+export type ExerciseKind = 'sequence' | 'producer-consumer' | 'pipeline';
+
+export interface PipelineSlot {
+    id: string;
+    type: 'P' | 'V' | 'action';
+    label?: string;
+    placeholder?: string;
+}
 
 export interface SemaphoreExercise {
     id: string;
@@ -33,12 +40,26 @@ export interface SemaphoreExercise {
         consumers: string[];
         bufferCapacity: number;
     };
+    /** Only for kind === 'pipeline' */
+    pipelineConfig?: {
+        slots: PipelineSlot[];
+        /** Maps action slot IDs to zone IDs for the simulator */
+        zoneCapacities: {
+            patioEach: number;
+            pasillo: number;
+            patioPrincipalTotal: number;
+            patioPrincipalPerPavilion: number;
+            salaInmunizacion: number;
+        };
+    };
     /** Default initial semaphore template shown when user starts/clears */
     defaultSemaphores: SemaphoreInit[];
     hints: string[];
     modelSolution: {
         semaphores: SemaphoreInit[];
         primitives: ProcessPrimitives[];
+        /** Only for kind === 'pipeline': process -> slotId -> primitive text */
+        pipelinePrimitives?: Record<string, Record<string, string>>;
     };
 }
 
@@ -202,6 +223,110 @@ export const semaphoreExercises: SemaphoreExercise[] = [
                 { process: 'P2', beforeRC: 'P(E)\nP(M)', afterRC: 'V(M)\nV(D)' },
                 { process: 'C1', beforeRC: 'P(D)\nP(M)', afterRC: 'V(M)\nV(E)' }
             ]
+        }
+    },
+    {
+        id: 'penitenciaria-estatal',
+        number: 5,
+        kind: 'pipeline',
+        title: 'La Penitenciaría Estatal (Multietapa)',
+        difficulty: 'Avanzado',
+        statement:
+            'La penitenciaría estatal está formada por 3 pabellones en los cuales residen los internos. Cada pabellón está comunicado con un patio propio (máx. 3 internos simultáneamente). Los patios se comunican con un pasillo central (solo 1 interno por vez) que lleva al patio principal (hasta 5 internos en total, pero no más de 2 de cada pabellón). Desde el patio principal se llega a la enfermería (sin límite de capacidad) pasando por una sala de inmunización (solo 1 persona por vez). Sincronice mediante semáforos el traslado de un interno desde su pabellón hasta la enfermería.',
+        processes: ['Interno P1', 'Interno P2', 'Interno P3'],
+        pipelineConfig: {
+            slots: [
+                { id: 'p_patio', type: 'P', placeholder: 'P(...)' },
+                { id: 'act_patio', type: 'action', label: 'salir al patio' },
+                { id: 'p_pasillo', type: 'P', placeholder: 'P(...)' },
+                { id: 'act_pasillo', type: 'action', label: 'entrar al pasillo' },
+                { id: 'v_patio', type: 'V', placeholder: 'V(...)' },
+                { id: 'p_ip', type: 'P', placeholder: 'P(...)' },
+                { id: 'p_pp', type: 'P', placeholder: 'P(...)' },
+                { id: 'act_pp', type: 'action', label: 'entrar patio princ' },
+                { id: 'v_pasillo', type: 'V', placeholder: 'V(...)' },
+                { id: 'p_si', type: 'P', placeholder: 'P(...)' },
+                { id: 'act_si', type: 'action', label: 'entrar sala inmu' },
+                { id: 'v_pp', type: 'V', placeholder: 'V(...)' },
+                { id: 'v_ip', type: 'V', placeholder: 'V(...)' },
+                { id: 'act_enf', type: 'action', label: 'entrar enfermería' },
+                { id: 'v_si', type: 'V', placeholder: 'V(...)' }
+            ],
+            zoneCapacities: {
+                patioEach: 3,
+                pasillo: 1,
+                patioPrincipalTotal: 5,
+                patioPrincipalPerPavilion: 2,
+                salaInmunizacion: 1
+            }
+        },
+        defaultSemaphores: [
+            { name: 'P1', label: 'Capacidad Patio 1', initialValue: 0 },
+            { name: 'P2', label: 'Capacidad Patio 2', initialValue: 0 },
+            { name: 'P3', label: 'Capacidad Patio 3', initialValue: 0 },
+            { name: 'PC', label: 'Cap. pasillo central', initialValue: 0 },
+            { name: 'PP', label: 'Cap. patio principal', initialValue: 0 },
+            { name: 'SI', label: 'Cap. sala inmunización', initialValue: 0 },
+            { name: 'IP1', label: 'Cant. internos pab. 1', initialValue: 0 },
+            { name: 'IP2', label: 'Cant. internos pab. 2', initialValue: 0 },
+            { name: 'IP3', label: 'Cant. internos pab. 3', initialValue: 0 }
+        ],
+        hints: [
+            'Cada zona con límite necesita un semáforo contador inicializado en su capacidad máxima: P1=P2=P3=3, PC=1, PP=5, SI=1, e IP1=IP2=IP3=2 (tope de 2 por pabellón en el patio principal).',
+            'Regla de oro en flujos por etapas: pedís el lugar de la zona SIGUIENTE con P() antes de entrar, y recién liberás la zona ANTERIOR con V() una vez que ya saliste de ella.',
+            'Para entrar al patio principal necesitás dos P(): el cupo de tu pabellón (IPx) y el cupo total (PP). Al entrar a la sala de inmunización, liberás ambos con V(PP) y V(IPx). La enfermería no tiene límite, así que al entrar solo liberás V(SI).'
+        ],
+        modelSolution: {
+            semaphores: [
+                { name: 'P1', label: 'Capacidad Patio 1', initialValue: 3 },
+                { name: 'P2', label: 'Capacidad Patio 2', initialValue: 3 },
+                { name: 'P3', label: 'Capacidad Patio 3', initialValue: 3 },
+                { name: 'PC', label: 'Cap. pasillo central', initialValue: 1 },
+                { name: 'PP', label: 'Cap. patio principal', initialValue: 5 },
+                { name: 'SI', label: 'Cap. sala inmunización', initialValue: 1 },
+                { name: 'IP1', label: 'Cant. internos pab. 1', initialValue: 2 },
+                { name: 'IP2', label: 'Cant. internos pab. 2', initialValue: 2 },
+                { name: 'IP3', label: 'Cant. internos pab. 3', initialValue: 2 }
+            ],
+            primitives: [],
+            pipelinePrimitives: {
+                'Interno P1': {
+                    p_patio: 'P(P1)',
+                    p_pasillo: 'P(PC)',
+                    v_patio: 'V(P1)',
+                    p_ip: 'P(IP1)',
+                    p_pp: 'P(PP)',
+                    v_pasillo: 'V(PC)',
+                    p_si: 'P(SI)',
+                    v_pp: 'V(PP)',
+                    v_ip: 'V(IP1)',
+                    v_si: 'V(SI)'
+                },
+                'Interno P2': {
+                    p_patio: 'P(P2)',
+                    p_pasillo: 'P(PC)',
+                    v_patio: 'V(P2)',
+                    p_ip: 'P(IP2)',
+                    p_pp: 'P(PP)',
+                    v_pasillo: 'V(PC)',
+                    p_si: 'P(SI)',
+                    v_pp: 'V(PP)',
+                    v_ip: 'V(IP2)',
+                    v_si: 'V(SI)'
+                },
+                'Interno P3': {
+                    p_patio: 'P(P3)',
+                    p_pasillo: 'P(PC)',
+                    v_patio: 'V(P3)',
+                    p_ip: 'P(IP3)',
+                    p_pp: 'P(PP)',
+                    v_pasillo: 'V(PC)',
+                    p_si: 'P(SI)',
+                    v_pp: 'V(PP)',
+                    v_ip: 'V(IP3)',
+                    v_si: 'V(SI)'
+                }
+            }
         }
     }
 ];
