@@ -319,6 +319,17 @@ export function Sidebar() {
                                 >
                                     🚦 Ejercicios de Semáforos
                                 </Link>
+                                <Link
+                                    href="/practica/inodos"
+                                    className={cn(
+                                        "text-xs py-1.5 transition-colors hover:underline decoration-primary/30 underline-offset-4",
+                                        pathname === "/practica/inodos"
+                                            ? "text-primary font-bold"
+                                            : "text-muted-foreground hover:text-primary"
+                                    )}
+                                >
+                                    🗂️ I-Nodos ISAM
+                                </Link>
                             </div>
                         </div>
                     </>

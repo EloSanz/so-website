@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Home, ChevronRight, FlaskConical, ArrowRight, TrafficCone, CheckCircle2, Play } from 'lucide-react';
+import { Home, ChevronRight, FlaskConical, ArrowRight, TrafficCone, CheckCircle2, Play, HardDrive } from 'lucide-react';
 import { semaphoreExercises } from '@/lib/data/practice/semaphores';
+import { inodeExercises } from '@/lib/data/practice/inodes';
 
 export const metadata: Metadata = {
     title: 'Parte Práctica | Sistemas Operativos',
@@ -68,6 +69,50 @@ export default function PracticaPage() {
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground">
                                 <Play className="w-3 h-3 text-primary" />
                                 Resolución paso a paso
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center text-sm font-bold text-primary">
+                        Ir a los ejercicios
+                        <ArrowRight className="w-4 h-4 ml-1.5 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                </Link>
+
+                <Link
+                    href="/practica/inodos"
+                    className="group relative p-8 rounded-[2rem] bg-card border border-border hover:border-primary/50 transition-all duration-300 hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1 overflow-hidden flex flex-col justify-between gap-6"
+                >
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
+                                <HardDrive className="w-6 h-6" />
+                            </div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                {inodeExercises.length} ejercicios
+                            </span>
+                        </div>
+
+                        <div className="space-y-2">
+                            <div className="text-[10px] font-bold uppercase tracking-widest text-primary/70">
+                                File Systems y Almacenamiento
+                            </div>
+                            <h2 className="text-2xl font-bold group-hover:text-primary transition-colors">
+                                I-Nodos ISAM: Bloques y Accesos
+                            </h2>
+                            <p className="text-sm text-muted-foreground leading-relaxed">
+                                Calculá punteros directos, indirectos simples/dobles/triples, bloques de índice, tamaño total en disco y accesos al último bloque con un diagrama animado paso a paso.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 pt-1">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground">
+                                <CheckCircle2 className="w-3 h-3 text-primary" />
+                                Checker campo a campo
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground">
+                                <Play className="w-3 h-3 text-primary" />
+                                Diagrama animado
                             </span>
                         </div>
                     </div>
