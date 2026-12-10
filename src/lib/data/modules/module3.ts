@@ -205,6 +205,12 @@ export const module3: Module = {
             question: 'El proceso nulo es el de más alta prioridad para que se ejecute en cada cambio de contexto.',
             answer: 'Falso',
             explanation: 'El proceso nulo (idle process) tiene la prioridad más BAJA del sistema. Solo se ejecuta cuando no hay ningún otro proceso en la cola de listos. Su existencia es para que la CPU siempre tenga algo que hacer (ejecutar un bucle vacío), pero se debe evitar su ejecución porque significa que el sistema está ocioso.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si planifico la cola de listos a través de Round Robin es imposible que se produzca inanición en la utilización del procesador.',
+            answer: 'Verdadero',
+            explanation: 'En Round Robin puro (cola circular FIFO con quantum acotado y sin prioridades estrictas), todos los procesos en estado Listo reciben su turno de CPU en un tiempo finito, garantizando que ninguno quede esperando indefinidamente (sin starvation). Aclaración: si se combina Round Robin con prioridades estáticas sin envejecimiento, sí podría ocurrir inanición en los niveles de menor prioridad.'
         }
     ]
 };

@@ -191,6 +191,24 @@ export const module4: Module = {
             question: 'Si la implementación de las primitivas V() y P() utilizadas para sincronizar no fueran atómicas, entonces la probabilidad de deadlock aumentaría.',
             answer: 'Verdadero',
             explanation: 'Las primitivas P() y V() se usan para exclusión mutua y coordinación. Si no son atómicas, dos procesos podrían ejecutar partes de la operación de forma intercalada, corrompiendo el valor del semáforo. Esto podría llevar a que un recurso nunca se libere o que dos procesos accedan simultáneamente, generando condiciones de carrera y potenciales deadlocks.'
+        },
+        {
+            type: 'V/F',
+            question: 'Las funciones P() y V() se implementan como syscalls en la biblioteca IPC.',
+            answer: 'Verdadero',
+            explanation: 'Las primitivas P() (wait) y V() (signal) sobre semáforos del SO requieren ejecutarse de forma atómica y pueden modificar el estado de un proceso (bloquearlo en una cola de espera o despertarlo pasándolo a Listo). Estas acciones involucran estructuras privilegiadas del kernel, por lo que se invocan mediante llamadas al sistema (syscalls) expuestas por la interfaz/biblioteca IPC del sistema operativo (ej. semop en POSIX/System V).'
+        },
+        {
+            type: 'V/F',
+            question: 'El uso de herramientas de sincronización entre procesos no impacta en la posibilidad de que se generen deadlocks.',
+            answer: 'Falso',
+            explanation: 'El uso incorrecto de herramientas de sincronización (semáforos, mutex, monitores) es justamente una de las causas más frecuentes de deadlock. Por ejemplo, adquirir dos semáforos en orden inverso entre dos procesos, o pedir P(mutex) antes de P(espacio) en Productor-Consumidor, introduce espera circular (condición de Coffman) y provoca un bloqueo mutuo.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si se produce un deadlock entre los threads de un proceso, ello no afecta a los recursos involucrados para su asignación a otros procesos.',
+            answer: 'Falso',
+            explanation: 'Si los threads en deadlock retienen recursos compartidos a nivel de sistema (locks sobre archivos, dispositivos de E/S, semáforos IPC con nombre, sockets o registros de base de datos), esos recursos quedan bloqueados indefinidamente y ningún otro proceso del sistema podrá acceder a ellos hasta que se resuelva el deadlock o se termine el proceso.'
         }
     ]
 };

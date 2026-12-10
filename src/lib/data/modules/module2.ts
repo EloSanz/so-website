@@ -420,6 +420,28 @@ export const module2: Module = {
             type: 'Desarrollo',
             question: 'Explique el mecanismo de creación de un nuevo proceso.',
             answer: '1. Asignar un PID al nuevo proceso y crear una entrada en la tabla de procesos. 2. Asignar espacio en Memoria Central para el proceso y para su PCB. 3. Inicializar el PCB con los valores por defecto (registros, PC, prioridad, etc.). 4. Establecer los enlaces con otras estructuras de datos del SO (colas de planificación, tablas de archivos). 5. Insertar el proceso en la cola de Listos para que el planificador de corto plazo lo considere.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si en un sistema multicore hay un proceso que tiene 6 threads ejecutando en un único núcleo, entonces el proceso implementa threads KLT.',
+            answer: 'Falso',
+            explanation: 'Que todos los threads de un proceso ejecuten en un único núcleo es justamente el comportamiento característico de los [[ULT|User Level Threads]], ya que el kernel no conoce los hilos internos y solo planifica al proceso como una única unidad en un núcleo. Además, incluso usando [[KLT|Kernel Level Threads]], el planificador podría ubicarlos en un mismo núcleo por afinidad de CPU o carga del sistema, por lo que no se puede afirmar que necesariamente sean KLT.'
+        },
+        {
+            type: 'V/F',
+            question: 'En un sistema con un único procesador, no tiene sentido implementar hilos KLT ya que no puede utilizarse el multiprocesamiento.',
+            answer: 'Falso',
+            explanation: 'Aunque en un monoprocesador no haya paralelismo físico simultáneo, los [[KLT|Kernel Level Threads]] siguen siendo muy valiosos en procesos con mucha E/S: como el kernel conoce cada hilo de forma individual, si uno se bloquea esperando una syscall bloqueante (disco, red, teclado), el SO puede planificar y ejecutar otro hilo del mismo proceso sin frenar a toda la aplicación (cosa que sí ocurre con ULT puros).'
+        },
+        {
+            type: 'Desarrollo',
+            question: '¿Por qué se siguen utilizando los mecanismos de IPC cuando se programa con threads KLT, donde el espacio de memoria es accesible por todos los threads del proceso en forma directa y sin necesidad de un mecanismo de comunicación?',
+            answer: 'Compartir el espacio de direcciones resuelve únicamente la comunicación directa entre hilos de un mismo proceso, pero mantiene vigentes dos necesidades clave donde se sigue usando IPC: (1) Sincronización entre los hilos (semáforos, mutex, variables de condición) para coordinar el acceso a las variables compartidas y evitar condiciones de carrera (race conditions); y (2) Comunicación con otros procesos externos del sistema, que viven en espacios de memoria aislados y necesitan pipes, sockets, colas de mensajes o memoria compartida IPC.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'Alguien le asegura que la única forma de que un proceso pase del estado Running a Finalizado es que el proceso por sí mismo termine su ejecución. ¿Está de acuerdo? Si no lo está, ofrezca al menos tres ejemplos donde pueda generarse esa situación.',
+            answer: 'En desacuerdo. Un proceso en ejecución puede pasar a Finalizado sin haber terminado voluntariamente. Tres ejemplos concretos: (1) Excepción fatal de hardware o software (división por cero, violación de segmento / segmentation fault, instrucción inválida), donde el kernel aborta al proceso; (2) Señal externa de terminación enviada por el usuario o por otro proceso con permisos (ej. kill -9 / SIGKILL o Ctrl+C); (3) Intervención del Sistema Operativo por límites de recursos o recuperación (ej. el OOM Killer al agotarse la RAM, vencimiento de cuota máxima de CPU o terminación forzada de un proceso víctima para romper un deadlock).'
         }
     ]
 };

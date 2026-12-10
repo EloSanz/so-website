@@ -226,6 +226,12 @@ export const module1: Module = {
             question: 'El procesador se entera de que hay una interrupción de hardware externa ya que se le activa el FLIH.',
             answer: 'Verdadero',
             explanation: 'El [[FLIH|First Level Interrupt Handler]] es un mecanismo del procesador (un bit/flag) que se enciende cuando llega una interrupción de hardware externa. Desde el punto de vista del procesador, una interrupción no es más que un bit que se activa en un sector específico del procesador (el FLIH), señalizando que hay un evento pendiente de atención.'
+        },
+        {
+            type: 'V/F',
+            question: 'Cuando se recibe una interrupción de hardware durante la ejecución de un proceso, para que el SO pueda ejecutar la rutina de atención se debe desalojar previamente al proceso.',
+            answer: 'Falso',
+            explanation: 'No es necesario desalojar al proceso (sacarlo del estado de Ejecución a Listos mediante un process switch). Al llegar una interrupción de hardware, la CPU realiza un context switch liviano: guarda los registros y el PC del proceso actual, salta a la [[RAI|Rutina de Atención a Interrupción]] en modo kernel y, una vez atendida la interrupción, puede restaurar el contexto y continuar ejecutando exactamente el mismo proceso sin haberlo desalojado.'
         }
     ],
     lab: {
