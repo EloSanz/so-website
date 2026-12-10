@@ -124,80 +124,60 @@ Proceso Aspiradora:
             'Mantenimiento: cada 15 impresiones bloquea todas las impresoras'
         ],
         hints: [
-            'Estudiante y Servidor corren en hosts distintos: no pueden compartir semáforos directamente. El estudiante debe enviar un mensaje de "retirado" para que el servidor ejecute V(lockers).',
-            'Para bloquear las 5 impresoras durante el mantenimiento sin condiciones de carrera, el proceso Mantenimiento hace 5 veces P(impresoras) (o usa una barrera/mutex de mantenimiento antes de P(impresoras)).',
-            'Asegurate de liberar el recurso de la etapa anterior antes o inmediatamente después de tomar la etapa siguiente para evitar retención innecesaria.'
+            'Estudiante y Servidor corren en hosts distintos: no pueden compartir semáforos directamente. El estudiante NO puede hacer V(L); debe enviar send(retirado, Servidor) para que el servidor libere el locker.',
+            'Truco elegante para el mantenimiento cada 15 impresiones sin contador ni mutex: usá un semáforo LC = 15 (Limpieza Capacidad). Cada trabajo hace P(LC) antes de P(IM) y envía send(mant, Mantenimiento) tras V(IM). Cuando se completan 15 impresiones, LC llega a 0 (frenando el trabajo #16) y Mantenimiento hace recv(mant) x15 → wait(30) → V(LC) x15.',
+            'Cuidado con un error común: NO uses un mutex binario alrededor de imprimir_trabajo() porque anularía el paralelismo de las 5 impresoras (solo imprimiría 1 a la vez).'
         ],
         semaphores: [
-            { name: 'colaLibre', initialValue: '10', purpose: 'Espacios disponibles en cola de trabajos' },
-            { name: 'colaLlena', initialValue: '0', purpose: 'Trabajos encolados listos para procesar' },
-            { name: 'analisis', initialValue: '2', purpose: 'Puestos de análisis de material' },
-            { name: 'impresoras', initialValue: '5', purpose: 'Impresoras 3D disponibles' },
-            { name: 'embalaje', initialValue: '3', purpose: 'Puestos en mesa de embalaje' },
-            { name: 'lockers', initialValue: '5', purpose: 'Lockers libres para retiro' },
-            { name: 'mutexCont', initialValue: '1', purpose: 'Protege contador de impresiones (hasta 15)' },
-            { name: 'habMant', initialValue: '0', purpose: 'Dispara proceso de mantenimiento cada 15 trabajos' }
+            { name: 'C', initialValue: '10', purpose: 'Capacidad de la cola de trabajos en el servidor' },
+            { name: 'MA', initialValue: '2', purpose: 'Puestos de análisis de material' },
+            { name: 'IM', initialValue: '5', purpose: 'Impresoras 3D disponibles en paralelo' },
+            { name: 'ME', initialValue: '3', purpose: 'Puestos en la mesa de embalaje' },
+            { name: 'L', initialValue: '5', purpose: 'Lockers libres para retiro' },
+            { name: 'LC', initialValue: '15', purpose: 'Cupo de impresiones antes del mantenimiento (Limpieza Capacidad)' }
         ],
         messages: [
-            { from: 'App Estudiante', to: 'Servidor', content: '"ARCHIVO_3D"', mode: 'send() → recv() (encola trabajo)' },
-            { from: 'Proceso Impresión', to: 'App Estudiante', content: '"LISTO_EN_LOCKER"', mode: 'Notificación de retiro' },
-            { from: 'App Estudiante', to: 'Servidor (Gestor Lockers)', content: '"RETIRADO"', mode: 'Habilita V(lockers) en el host servidor' }
+            { from: 'Estudiante', to: 'Servidor', content: 'send(archivo, Servidor)', mode: 'send() NO bloqueante → recv() BLOQUEANTE' },
+            { from: 'Servidor', to: 'Mantenimiento', content: 'send(mant, Mantenimiento)', mode: 'send() NO bloqueante → recv() x15 BLOQUEANTE' },
+            { from: 'Servidor', to: 'Estudiante', content: 'send(retirar, Estudiante)', mode: 'Notifica que el pedido está en el locker' },
+            { from: 'Estudiante', to: 'Servidor', content: 'send(retirado, Servidor)', mode: 'Necesario porque están en hosts distintos: habilita V(L)' }
         ],
-        pseudocode: `Proceso AppEstudiante (Host Cliente):
-  send(Servidor, "ARCHIVO_3D")
-  recv(Impresion, "LISTO_EN_LOCKER")
-  retirar_del_locker()
-  send(GestorLockers, "RETIRADO")
+        pseudocode: `Proceso Estudiante (Host Cliente):
+  realizar_modelo()
+  send(archivo, Servidor)       // NO bloqueante
+  recv(retirar, Servidor)       // BLOQUEANTE: espera aviso de locker
+  retirar_modelo()
+  send(retirado, Servidor)      // Avisa al servidor para que haga V(L)
 
-Proceso ServidorReceptor (Host Servidor):
-  loop:
-    recv(AppEstudiante, archivo)
-    P(colaLibre)
-    encolar(archivo)
-    V(colaLlena)
-
-Proceso Impresion (Host Servidor):
-  loop:
-    P(colaLlena)
-    trabajo = desencolar()
-    V(colaLibre)
-
-    P(analisis)
-      analizar_material(trabajo)
-    V(analisis)
-
-    P(impresoras)
-      imprimir(trabajo)
-    V(impresoras)
-
-    P(mutexCont)
-      impresos = impresos + 1
-      if (impresos == 15):
-        impresos = 0
-        V(habMant)
-    V(mutexCont)
-
-    P(embalaje)
-      embalar(trabajo)
-    V(embalaje)
-
-    P(lockers)
-      depositar_en_locker(trabajo)
-    send(AppEstudiante, "LISTO_EN_LOCKER")
-
-Proceso GestorLockers (Host Servidor):
-  loop:
-    recv(AppEstudiante, "RETIRADO")
-    V(lockers)
+Proceso Servidor (Host Servidor — 1 instancia por trabajo):
+  recv(archivo, Estudiante)     // BLOQUEANTE
+  P(C)                          // Reserva lugar en cola (10)
+    obtener_modelo()
+  P(MA)                         // Pide puesto de análisis (2)
+  V(C)                          // Libera lugar en cola
+    analizar_material()
+  P(LC)                         // Consume 1 de los 15 cupos pre-mantenimiento
+  P(IM)                         // Pide una de las 5 impresoras
+  V(MA)                         // Libera análisis de material
+    imprime_modelo()
+  V(IM)                         // Libera impresora
+  send(mant, Mantenimiento)     // NO bloqueante: avisa 1 impresión terminada
+  P(ME)                         // Pide puesto de embalaje (3)
+    embalar_modelo()
+  P(L)                          // Pide locker libre (5)
+  V(ME)                         // Libera mesa de embalaje
+    depositar_en_locker()
+  send(retirar, Estudiante)     // Avisa al estudiante
+  recv(retirado, Estudiante)    // Espera confirmación de retiro
+  V(L)                          // Libera locker en el host servidor
 
 Proceso Mantenimiento (Host Servidor):
   loop:
-    P(habMant)
-    for i = 1 to 5: P(impresoras)  // Toma las 5 impresoras
-    mantenimiento_30s()
-    for i = 1 to 5: V(impresoras)  // Libera las 5 impresoras`,
+    recv(mant, Servidor) x15    // BLOQUEANTE: espera 15 impresiones finalizadas
+    wait(30)                    // 30s simulados con LC=0 (ningún trabajo #16+ entra a IM)
+    V(LC) x15                   // Rehabilita 15 nuevos cupos de impresión`,
         deadlockAnalysis:
-            'El punto crítico de deadlock es la interacción entre varios procesos Impresión y Mantenimiento: si el estudiante nunca envía "RETIRADO" (o si se intenta hacer V(lockers) desde el host remoto), los lockers quedan en 0 indefinidamente. Además, en Mantenimiento tomar las 5 impresoras con 5×P(impresoras) no genera deadlock porque cada proceso Impresión solo retiene 1 impresora y no pide otro recurso mientras imprime, por lo que todas terminan liberándose.'
+            'No hay deadlock porque la cadena de recursos es estrictamente acíclica (C → MA → LC → IM → ME → L) y cada etapa libera el recurso anterior. El semáforo LC = 15 evita condiciones de carrera en mantenimiento: al llegar el 15° mensaje a Mantenimiento, los 15 trabajos que tomaron LC ya ejecutaron V(IM), y cualquier trabajo #16 queda bloqueado en P(LC) hasta que terminen los 30s y se ejecute V(LC) x15. Nota clave: si el Estudiante intentara hacer V(L) localmente o nunca enviara "retirado", los lockers quedarían bloqueados indefinidamente.'
     },
     {
         id: 'vet-pet',
