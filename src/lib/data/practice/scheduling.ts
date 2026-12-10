@@ -29,7 +29,9 @@ export interface SchedulingExercise {
     quantum: number;
     channels: Array<'A' | 'B'>;
     priorityFormulaLabel: string;
-    priorityFormulaKey: 'ej1' | 'ej2';
+    priorityFormulaKey: 'ej1' | 'ej2' | 'catalano-1c2025' | 'villamayor-1c2025' | 'rivalta-1c2025';
+    /** Whether higher-priority Ready processes can preempt a Running process */
+    preemptive?: boolean;
     routineDurations: {
         1: number; // New -> Ready
         2: number; // Ready -> Running
@@ -244,6 +246,148 @@ export const schedulingExercises: SchedulingExercise[] = [
             'Chequeá el quantum (10u) en cada ráfaga larga: ¿hay algún proceso que se cortó ANTES de los 10u o que corrió MÁS de 10u seguidas?',
             'Sumá el tiempo total de CPU que ejecutó cada proceso en el diagrama del alumno y comparalo con el enunciado: A debe sumar 5+15=20u, B 15+10+5=30u y C 10+15=25u.',
             'Recordá que Rutina 1 y 6 duran 10u, y que en t=10 ya había llegado B (en t=5), así que admitirlo antes de despachar es válido.'
+        ]
+    },
+    {
+        id: 'rr-catalano-1c2025',
+        number: 3,
+        mode: 'build-gantt',
+        title: 'Gantt: RR con Desalojo y 2 Canales (Parcial 1C 2025 – Catalano)',
+        difficulty: 'Avanzado',
+        statement:
+            'Se tiene un sistema operativo que utiliza Round Robin con prioridades variables y desalojo del procesador, con dos canales de E/S (A y B), siendo A el de mayor prioridad. Quantum = 10u. Nueva prioridad = Prioridad inicial + tiempo total suspendido / 2 (menor valor = mayor prioridad; admite decimales y se recalcula al actualizar la cola de listos). Rutinas: 1 y 6 = 10u (atómicas); 2, 3, 4 y 5 = 5u.',
+        quantum: 10,
+        channels: ['A', 'B'],
+        priorityFormulaLabel: 'P = P_inicial + T_suspendido / 2',
+        priorityFormulaKey: 'catalano-1c2025',
+        preemptive: true,
+        routineDurations: { 1: 10, 2: 5, 3: 5, 4: 5, 5: 5, 6: 10 },
+        processes: [
+            {
+                id: 'A',
+                arrival: 0,
+                initialPriority: 30,
+                bursts: [
+                    { type: 'cpu', duration: 10 },
+                    { type: 'io', duration: 10, channel: 'A' },
+                    { type: 'cpu', duration: 5 }
+                ]
+            },
+            {
+                id: 'B',
+                arrival: 5,
+                initialPriority: 20,
+                bursts: [
+                    { type: 'cpu', duration: 15 },
+                    { type: 'io', duration: 15, channel: 'B' },
+                    { type: 'cpu', duration: 5 }
+                ]
+            },
+            {
+                id: 'C',
+                arrival: 30,
+                initialPriority: 10,
+                bursts: [
+                    { type: 'cpu', duration: 10 },
+                    { type: 'io', duration: 35, channel: 'A' },
+                    { type: 'cpu', duration: 10 },
+                    { type: 'io', duration: 25, channel: 'A' },
+                    { type: 'cpu', duration: 5 }
+                ]
+            }
+        ],
+        hints: [
+            'Atención: la fórmula suma el tiempo TOTAL suspendido (bloqueado + espera de interrupción) dividido 2, no solo la duración nominal de la E/S.',
+            'Como hay desalojo, cuando C llega en t=30 (P=10, mayor prioridad que B con P=20 y A con P=30), al admitirlo se desaloja al proceso en ejecución mediante Rutina 3.',
+            'Si coinciden interrupciones de Canal A y Canal B en el mismo instante, se atiende primero Canal A.'
+        ]
+    },
+    {
+        id: 'rr-villamayor-1c2025',
+        number: 4,
+        mode: 'build-gantt',
+        title: 'Gantt: RR + Canal Multiplexor e IRQs (Parcial 1C 2025 – Villamayor)',
+        difficulty: 'Intermedio',
+        statement:
+            'Planificación de corto plazo Round Robin (quantum = 15u) con reevaluación dinámica de prioridades P = P_inicial + T_ejecución (menor valor = mayor prioridad). Cuenta con 2 dispositivos en canal multiplexor (pueden operar en paralelo): Disco (IRQ 5 → Canal A, mayor prioridad) y Monitor (IRQ 10 → Canal B). Rutinas: 1 = 10u, 2 = 10u, 3 = 5u, 4 = 5u, 5 = 5u, 6 = 15u (2 a 5 atómicas).',
+        quantum: 15,
+        channels: ['A', 'B'],
+        priorityFormulaLabel: 'P = P_inicial + T_ejecución',
+        priorityFormulaKey: 'villamayor-1c2025',
+        preemptive: false,
+        routineDurations: { 1: 10, 2: 10, 3: 5, 4: 5, 5: 5, 6: 15 },
+        processes: [
+            {
+                id: 'A',
+                arrival: 0,
+                initialPriority: 6,
+                bursts: [
+                    { type: 'cpu', duration: 5 },
+                    { type: 'io', duration: 15, channel: 'A' },
+                    { type: 'cpu', duration: 10 },
+                    { type: 'io', duration: 10, channel: 'B' },
+                    { type: 'cpu', duration: 5 }
+                ]
+            },
+            {
+                id: 'B',
+                arrival: 40,
+                initialPriority: 10,
+                bursts: [
+                    { type: 'cpu', duration: 15 },
+                    { type: 'io', duration: 25, channel: 'A' },
+                    { type: 'cpu', duration: 25 }
+                ]
+            }
+        ],
+        hints: [
+            'En un canal multiplexor el Disco (IRQ 5) y el Monitor (IRQ 10) pueden trabajar en paralelo. Si ambos interrumpen a la vez, gana la IRQ de menor número (Disco, IRQ 5).',
+            'Ojo con las duraciones de rutinas de este parcial: Rutina 2 (despacho) dura 10u y Rutina 6 (finalización) dura 15u.',
+            'Como la prioridad empeora a medida que el proceso consume CPU (P0 + Te), el proceso que menos ejecutó tiende a tener prioridad más alta.'
+        ]
+    },
+    {
+        id: 'rr-rivalta-1c2025',
+        number: 5,
+        mode: 'build-gantt',
+        title: 'Gantt: RR con Desalojo y Última Ráfaga (Parcial 1C 2025 – Rivalta)',
+        difficulty: 'Avanzado',
+        statement:
+            'Sistema con un único canal de E/S (Canal A), planificación Round Robin (quantum = 15u) y prioridades variables con desalojo. La prioridad se calcula como P = P_inicial + T_última_ráfaga / 2 (menor valor = mayor prioridad). Rutinas: 1 = 10u, 2 = 10u, 3 = 5u, 4 = 5u, 5 = 5u, 6 = 15u (2 a 5 atómicas).',
+        quantum: 15,
+        channels: ['A'],
+        priorityFormulaLabel: 'P = P_inicial + T_última_ráfaga / 2',
+        priorityFormulaKey: 'rivalta-1c2025',
+        preemptive: true,
+        routineDurations: { 1: 10, 2: 10, 3: 5, 4: 5, 5: 5, 6: 15 },
+        processes: [
+            {
+                id: 'A',
+                arrival: 0,
+                initialPriority: 10,
+                bursts: [
+                    { type: 'cpu', duration: 10 },
+                    { type: 'io', duration: 5, channel: 'A' },
+                    { type: 'cpu', duration: 10 },
+                    { type: 'io', duration: 10, channel: 'A' },
+                    { type: 'cpu', duration: 20 }
+                ]
+            },
+            {
+                id: 'B',
+                arrival: 35,
+                initialPriority: 10,
+                bursts: [
+                    { type: 'cpu', duration: 15 },
+                    { type: 'io', duration: 20, channel: 'A' },
+                    { type: 'cpu', duration: 20 }
+                ]
+            }
+        ],
+        hints: [
+            'Tanto A como B arrancan con P_inicial = 10, pero al terminar su primera ráfaga de 10u, la prioridad de A sube numéricamente a 10 + 10/2 = 15 (menor prioridad que B recién llegado con 10).',
+            'Al haber un único canal de E/S, si un proceso pide E/S mientras el canal está ocupado, espera en cola hasta que el canal se libere.',
+            'Recordá que Rutina 2 dura 10u y Rutina 6 dura 15u.'
         ]
     }
 ];

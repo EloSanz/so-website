@@ -421,7 +421,7 @@ export function SchedulingWorkbench() {
 
                     {/* Paleta de pinceles */}
                     <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-muted/30 border border-border">
-                        {(['A', 'B', 'C'] as const).map((proc) => (
+                        {exercise.processes.map((p) => p.id).map((proc) => (
                             <div key={proc} className="flex items-center gap-1 pr-2 border-r border-border last:border-r-0">
                                 <button
                                     onClick={() => setBrush({ kind: 'proc', proc })}
@@ -803,7 +803,7 @@ export function SchedulingWorkbench() {
                     {/* Diagrama de 5 Estados en vivo */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                         {STATE_LABELS.map((st) => {
-                            const procsInState = (['A', 'B', 'C'] as const).filter(
+                            const procsInState = exercise.processes.map((p) => p.id).filter(
                                 (id) => activeSlice.states[id] === st.key
                             );
                             return (
@@ -868,8 +868,8 @@ export function SchedulingWorkbench() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {/* Filas SO A, SO B, SO C */}
-                                {(['A', 'B', 'C'] as const).map((pid) => (
+                                {/* Filas SO */}
+                                {exercise.processes.map((p) => p.id).map((pid) => (
                                     <tr key={`so-${pid}`}>
                                         <td className="sticky left-0 z-10 bg-card border border-border px-2.5 py-1 font-bold text-foreground">
                                             SO {pid}
@@ -902,8 +902,8 @@ export function SchedulingWorkbench() {
                                     </tr>
                                 ))}
 
-                                {/* Filas CPU A, CPU B, CPU C */}
-                                {(['A', 'B', 'C'] as const).map((pid) => (
+                                {/* Filas CPU */}
+                                {exercise.processes.map((p) => p.id).map((pid) => (
                                     <tr key={`cpu-${pid}`}>
                                         <td className="sticky left-0 z-10 bg-card border border-border px-2.5 py-1 font-bold text-foreground">
                                             CPU {pid}
@@ -1001,7 +1001,7 @@ export function SchedulingWorkbench() {
                     {/* Tiempos de finalización */}
                     <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground pt-1">
                         <span className="font-bold text-foreground">Finalización:</span>
-                        {(['A', 'B', 'C'] as const).map((pid) => (
+                        {exercise.processes.map((p) => p.id).map((pid) => (
                             <span
                                 key={pid}
                                 className="px-2.5 py-1 rounded-lg bg-muted border border-border text-foreground"

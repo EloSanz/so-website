@@ -328,5 +328,45 @@ export const semaphoreExercises: SemaphoreExercise[] = [
                 }
             }
         }
+    },
+    {
+        id: 'tres-chefs-gourmet',
+        number: 6,
+        kind: 'sequence',
+        title: 'Tres Chefs Gourmet (Parcial 2C 2025)',
+        difficulty: 'Básico',
+        statement:
+            'Tres chefs trabajan en la preparación de platos gourmet en una única cocina equipada: Chef 1 lava y corta los ingredientes, Chef 2 realiza la cocción principal y Chef 3 se ocupa del emplatado y decoración final. Cada etapa debe chequearse antes de pasar a la siguiente, respetando estrictamente el orden cíclico Chef1 → Chef2 → Chef3. Defina los semáforos, sus valores iniciales y las primitivas P() y V().',
+        targetSequence: ['Chef1', 'Chef2', 'Chef3'],
+        processes: ['Chef1', 'Chef2', 'Chef3'],
+        processActions: {
+            Chef1: 'Lavar y cortar',
+            Chef2: 'Cocción principal',
+            Chef3: 'Emplatado final'
+        },
+        slotsBefore: 1,
+        slotsAfter: 1,
+        defaultSemaphores: [
+            { name: 'LC', label: 'Habilitar Chef 1 (Lavar/Cortar)', initialValue: 0 },
+            { name: 'CP', label: 'Habilitar Chef 2 (Cocción)', initialValue: 0 },
+            { name: 'ED', label: 'Habilitar Chef 3 (Emplatado)', initialValue: 0 }
+        ],
+        hints: [
+            'Es una sincronización de precedencia lineal/cíclica entre 3 procesos: solo el primer paso (Chef1) debe arrancar habilitado con su semáforo en 1.',
+            'Como el flujo es estrictamente secuencial (Chef1 → Chef2 → Chef3 → Chef1), la exclusión mutua de la cocina queda garantizada automáticamente sin necesidad de un mutex extra.',
+            'Chef1 hace P(LC) y al terminar V(CP); Chef2 hace P(CP) y al terminar V(ED); Chef3 hace P(ED) y al terminar V(LC).'
+        ],
+        modelSolution: {
+            semaphores: [
+                { name: 'LC', label: 'Habilitar Chef 1 (Lavar/Cortar)', initialValue: 1 },
+                { name: 'CP', label: 'Habilitar Chef 2 (Cocción)', initialValue: 0 },
+                { name: 'ED', label: 'Habilitar Chef 3 (Emplatado)', initialValue: 0 }
+            ],
+            primitives: [
+                { process: 'Chef1', beforeRC: 'P(LC)', afterRC: 'V(CP)' },
+                { process: 'Chef2', beforeRC: 'P(CP)', afterRC: 'V(ED)' },
+                { process: 'Chef3', beforeRC: 'P(ED)', afterRC: 'V(LC)' }
+            ]
+        }
     }
 ];

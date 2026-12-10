@@ -209,6 +209,52 @@ export const module4: Module = {
             question: 'Si se produce un deadlock entre los threads de un proceso, ello no afecta a los recursos involucrados para su asignación a otros procesos.',
             answer: 'Falso',
             explanation: 'Si los threads en deadlock retienen recursos compartidos a nivel de sistema (locks sobre archivos, dispositivos de E/S, semáforos IPC con nombre, sockets o registros de base de datos), esos recursos quedan bloqueados indefinidamente y ningún otro proceso del sistema podrá acceder a ellos hasta que se resuelva el deadlock o se termine el proceso.'
+        },
+        {
+            type: 'V/F',
+            question: 'El paso de mensajes sincrónicos entre 2 procesos puede cumplir la misma función que los semáforos.',
+            answer: 'Verdadero',
+            explanation: 'En el paso de mensajes sincrónicos (rendezvous), el emisor queda bloqueado en send() hasta que el receptor ejecuta recv() (y viceversa). Ese punto de encuentro mutuo permite sincronizar eventos y garantizar exclusión mutua u orden de ejecución de manera equivalente a las primitivas P() y V() de semáforos.'
+        },
+        {
+            type: 'V/F',
+            question: 'Cuando un proceso se comunica con otro a través del puerto de un socket está realizando una comunicación indirecta.',
+            answer: 'Falso',
+            explanation: 'La comunicación por [[Sockets|Endpoints de red identificados por dirección IP y puerto para comunicación entre procesos]] se considera comunicación directa (punto a punto): el proceso identifica explícitamente la dirección IP y el puerto del destinatario para establecer la conexión o enviar el datagrama, sin un buzón intermedio compartido al estilo mailbox.'
+        },
+        {
+            type: 'V/F',
+            question: 'La diferencia principal entre un mensaje directo y uno indirecto es que en el primero no hay buffers y en el segundo sí.',
+            answer: 'Falso',
+            explanation: 'Tanto la comunicación directa como la indirecta pueden utilizar buffers en el kernel (por ejemplo, sockets TCP tienen buffers de envío y recepción). La diferencia real es el direccionamiento: en comunicación directa los procesos se nombran explícitamente entre sí, mientras que en la indirecta se comunican a través de un objeto intermedio (mailbox / cola de mensajes).'
+        },
+        {
+            type: 'V/F',
+            question: 'Cuando un sistema operativo implementa la técnica de liberar todos los recursos críticos antes de poder solicitar uno nuevo, es imposible que se produzca un deadlock.',
+            answer: 'Verdadero',
+            explanation: 'Esa regla rompe directamente la condición de Coffman de "Retención y Espera" (Hold and Wait): ningún proceso retiene un recurso mientras espera otro. Al faltar una de las 4 condiciones necesarias, el deadlock queda estructuralmente prevenido.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si dos instrucciones coinciden en sus conjuntos de entrada (recursos que leen), entonces no pueden ejecutarse en paralelo.',
+            answer: 'Falso',
+            explanation: 'Según las [[Condiciones de Bernstein|Reglas formales que determinan cuándo dos sentencias pueden ejecutarse concurrentemente sin alterar el resultado]], dos operaciones que solo leen (intersección de conjuntos de entrada R1 ∩ R2 ≠ ∅) SÍ pueden ejecutarse en paralelo sin problema. El conflicto aparece solo si al menos una escribe un recurso que la otra lee o escribe.'
+        },
+        {
+            type: 'V/F',
+            question: 'La implementación de semáforos con espera activa (spinlock) en un sistema monoprocesador genera más overhead que en un sistema multiprocesador.',
+            answer: 'Verdadero',
+            explanation: 'En un monoprocesador, un proceso en espera activa desperdicia todo su quantum girando en un bucle mientras impide que corra el único proceso capaz de liberar el recurso. En un multiprocesador, el proceso que posee el recurso puede seguir ejecutando en paralelo en otro núcleo y liberarlo rápidamente, por lo que los spinlocks solo tienen sentido para esperas muy breves en sistemas multicore.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'En un sistema con 4 procesadores hay 5 procesos activos relacionados: 3 están bloqueados esperando semáforos, 1 espera un mensaje de alguno de los otros 3, y el 5to está en ejecución a punto de ejecutar una primitiva P(). ¿El sistema está, estará o no estará en deadlock?',
+            answer: 'No está en deadlock actualmente (hay 1 proceso ejecutando), y si entrará o no en deadlock depende del valor del semáforo sobre el que el 5to proceso ejecuta P(): si el semáforo es > 0, no se bloquea y continúa ejecutando (pudiendo luego liberar recursos con V() o enviar mensajes); si el semáforo es 0, el 5to proceso se bloquea y quedan los 5 procesos bloqueados sin nadie capaz de ejecutar V() ni send(), cayendo en deadlock total.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'Un sistema de facturación tiene 12 instancias corriendo en 3 hosts distintos que deben pedirle un número de factura único a un servidor central (que solo asigna 1 a la vez). ¿Usarías semáforos, mensajes o ambos?',
+            answer: 'Se requiere usar Mensajes (por ejemplo, sockets TCP/IP con send() no bloqueante y recv() bloqueante) para comunicar los 3 hosts remotos con el servidor central, ya que los semáforos del SO no se comparten a través de la red. Opcionalmente se puede combinar con Semáforos locales: en el servidor central (un mutex = 1 si atiende con hilos concurrentes para serializar la asignación del número de factura) o en cada host cliente si se desea limitar pedidos locales simultáneos.'
         }
     ]
 };

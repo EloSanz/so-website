@@ -43,38 +43,64 @@ interface SimProc {
     quantumUsed: number;
     totalExec: number;
     totalBlocked: number;
+    lastCpuBurst: number;
     readySince: number;
     ioDonePending: boolean;
     ioChannelPending?: 'A' | 'B';
 }
 
 function calcPriority(
-    key: 'ej1' | 'ej2',
+    key: SchedulingExercise['priorityFormulaKey'],
     p: SimProc
 ): number {
     if (key === 'ej1') {
         return p.initialPriority + p.totalBlocked * 2;
+    }
+    if (key === 'catalano-1c2025') {
+        return p.initialPriority + p.totalBlocked / 2;
+    }
+    if (key === 'villamayor-1c2025') {
+        return p.initialPriority + p.totalExec;
+    }
+    if (key === 'rivalta-1c2025') {
+        return p.initialPriority + p.lastCpuBurst / 2;
     }
     return p.initialPriority + p.totalExec + Math.floor(p.totalBlocked / 2);
 }
 
 /**
  * Simulates the OS scheduling exercise in 5u discrete ticks, following:
- * - Atomic OS routines: 1 & 6 = 10u (2 ticks), 2, 3, 4, 5 = 5u (1 tick)
- * - Non-preemptive Round Robin with dynamic priorities (lower number = higher priority)
+ * - Atomic OS routines with configurable durations
+ * - Round Robin with dynamic priorities (lower number = higher priority), optional preemption
  * - Channel A interrupt has priority over Channel B
  */
 export function simulateSchedulingExercise(
     exercise: SchedulingExercise
 ): SchedulingSimulationResult {
     const STEP = 5;
-    const procs: Record<'A' | 'B' | 'C', SimProc> = {
-        A: makeSimProc(exercise.processes.find((p) => p.id === 'A')!),
-        B: makeSimProc(exercise.processes.find((p) => p.id === 'B')!),
-        C: makeSimProc(exercise.processes.find((p) => p.id === 'C')!)
-    };
+    const procOrder: Array<'A' | 'B' | 'C'> = exercise.processes.map((p) => p.id);
+    const procs = {} as Record<'A' | 'B' | 'C', SimProc>;
+    for (const id of ['A', 'B', 'C'] as const) {
+        const spec = exercise.processes.find((p) => p.id === id);
+        procs[id] = spec
+            ? makeSimProc(spec)
+            : {
+                  id,
+                  arrival: Infinity,
+                  initialPriority: 999,
+                  priority: 999,
+                  state: 'Terminated',
+                  burstIdx: 0,
+                  remainingInBurst: 0,
+                  quantumUsed: 0,
+                  totalExec: 0,
+                  totalBlocked: 0,
+                  lastCpuBurst: 0,
+                  readySince: Infinity,
+                  ioDonePending: false
+              };
+    }
 
-    const procOrder: Array<'A' | 'B' | 'C'> = ['A', 'B', 'C'];
     const finishTimes: Record<'A' | 'B' | 'C', number> = { A: 0, B: 0, C: 0 };
 
     // Active OS routine state
@@ -136,8 +162,50 @@ export function simulateSchedulingExercise(
     const allTerminated = () => procOrder.every((id) => procs[id].state === 'Terminated');
 
     while (!allTerminated() && t < MAX_T) {
-        // 1. Decide what occupies CPU during [t, t + STEP) if no atomic routine and no running proc
+        // 1. Decide what occupies CPU during [t, t + STEP) if no atomic routine
         let note = '';
+
+        // Preemptive check: if a process is running and preemption is enabled,
+        // check if an I/O completion or arrival needs to be processed or a higher-priority Ready process preempts it.
+        if (!activeRoutine && runningProc && exercise.preemptive) {
+            const ioReadyA = procOrder.find(
+                (id) => procs[id].ioDonePending && procs[id].ioChannelPending === 'A'
+            );
+            const ioReadyB = procOrder.find(
+                (id) => procs[id].ioDonePending && procs[id].ioChannelPending === 'B'
+            );
+            const ioWinner = ioReadyA ?? ioReadyB;
+            const newArrived = procOrder.find(
+                (id) => !admitted[id] && procs[id].arrival <= t
+            );
+            const bestReady = getOrderedReady()[0];
+            const runningPrio = procs[runningProc].priority;
+
+            if (ioWinner) {
+                activeRoutine = {
+                    code: 5,
+                    procId: ioWinner,
+                    remaining: exercise.routineDurations[5]
+                };
+                note = `t=${t}: Interrupción fin de E/S (${procs[ioWinner].ioChannelPending}) → SO atiende Rutina 5 para ${ioWinner} (Bloqueado → Listo).`;
+            } else if (newArrived) {
+                activeRoutine = {
+                    code: 1,
+                    procId: newArrived,
+                    remaining: exercise.routineDurations[1]
+                };
+                note = `t=${t}: Llegada de ${newArrived} → SO ejecuta Rutina 1 (${exercise.routineDurations[1]}u: Nuevo → Listo).`;
+            } else if (bestReady && bestReady.priority < runningPrio) {
+                const preemptedId: 'A' | 'B' | 'C' = runningProc;
+                runningProc = null;
+                activeRoutine = {
+                    code: 3,
+                    procId: preemptedId,
+                    remaining: exercise.routineDurations[3]
+                };
+                note = `t=${t}: Desalojo por prioridad (${bestReady.id}:${bestReady.priority} < ${preemptedId}:${runningPrio}) → SO ejecuta Rutina 3 para ${preemptedId}.`;
+            }
+        }
 
         if (!activeRoutine && !runningProc) {
             // Priority of OS housekeeping when CPU is free:
@@ -289,7 +357,8 @@ export function simulateSchedulingExercise(
 
             const spec = exercise.processes.find((x) => x.id === runId)!;
             if (p.remainingInBurst <= 0) {
-                // Burst finished -> either Routine 4 (more bursts: I/O next) or Routine 6 (finished!)
+                // Burst finished -> record last CPU burst and either Routine 4 (I/O next) or Routine 6 (finished!)
+                p.lastCpuBurst = spec.bursts[p.burstIdx]?.duration ?? p.quantumUsed;
                 const hasMore = p.burstIdx + 1 < spec.bursts.length;
                 runningProc = null;
                 if (hasMore) {
@@ -307,6 +376,7 @@ export function simulateSchedulingExercise(
                 }
             } else if (p.quantumUsed >= exercise.quantum) {
                 // Quantum expired -> Routine 3 (Running -> Ready)
+                p.lastCpuBurst = p.quantumUsed;
                 runningProc = null;
                 activeRoutine = {
                     code: 3,
@@ -362,6 +432,7 @@ function makeSimProc(spec: SchedulingExercise['processes'][number]): SimProc {
         quantumUsed: 0,
         totalExec: 0,
         totalBlocked: 0,
+        lastCpuBurst: 0,
         readySince: spec.arrival,
         ioDonePending: false
     };

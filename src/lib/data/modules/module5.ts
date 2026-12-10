@@ -256,6 +256,34 @@ export const module5: Module = {
             question: 'Las tablas de páginas multinivel permiten que la tabla de páginas ocupe menos memoria RAM que una tabla de un solo nivel.',
             answer: 'Verdadero',
             explanation: 'En una tabla de un solo nivel, todas las entradas deben estar en RAM aunque muchas apunten a páginas no usadas. Con multinivel, solo se mantienen en RAM las sub-tablas que corresponden a regiones de memoria que el proceso realmente usa. Las demás no se crean.'
+        },
+        {
+            type: 'V/F',
+            question: 'La segmentación paginada bajo demanda divide la memoria física en porciones iguales, por lo que todos los segmentos ocupan un múltiplo exacto del mismo tamaño total.',
+            answer: 'Falso',
+            explanation: 'La memoria física se divide en frames iguales (y cada segmento se divide en páginas iguales), pero los distintos segmentos NO tienen por qué medir lo mismo: un segmento de código puede ocupar 10 páginas y un segmento de datos 250 páginas. Lo que sí ocurre es que cada segmento ocupa un múltiplo entero de páginas (con posible fragmentación interna solo en su última página).'
+        },
+        {
+            type: 'V/F',
+            question: 'En la paginación no se requiere implementar permisos de seguridad en las páginas compartidas, ya que el mecanismo del offset ya garantiza la protección.',
+            answer: 'Falso',
+            explanation: 'El offset únicamente indica el desplazamiento dentro de la página (evitando desbordar fuera de ella), pero no controla quién ni de qué modo accede. Para proteger páginas compartidas se necesitan bits de permisos (Lectura, Escritura, Ejecución y modo Usuario/Kernel) en cada entrada de la Tabla de Páginas (PTE).'
+        },
+        {
+            type: 'V/F',
+            question: 'La traducción de direcciones lógicas a físicas se realiza solamente si se utiliza un método paginado (con o sin memoria virtual).',
+            answer: 'Falso',
+            explanation: 'La [[MMU|Memory Management Unit]] también traduce direcciones lógicas a físicas en esquemas no paginados, como particiones dinámicas con registro base/límite (relocalización dinámica) y segmentación pura mediante la Tabla de Segmentos (SMT).'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'Si un sistema multiprocesador entra en hiperpaginación (thrashing), analizá cuáles de estos factores pueden causarla: (a) elevado grado de multiprogramación, (b) poca memoria RAM asignada, (c) espacio de swapping chico, (d) espacio de swapping grande, (e) disco de swap lento.',
+            answer: '(a) y (b) son Verdaderos: la hiperpaginación ocurre cuando la suma de los Working Sets de los procesos activos supera la RAM física disponible, disparando fallos de página continuos. (c), (d) y (e) son Falsos como causa directa: el tamaño del espacio de swap no origina el thrashing (aunque un swap lento agrava drásticamente la caída de rendimiento una vez que los page faults ocurren).'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'En un sistema con 8 GB de RAM, un proceso crea una matriz de 40.000 × 3.500 valores double (8 bytes), la inicializa y la guarda en disco. Analizá: (a) ¿es imposible ejecutarla sin paginación bajo demanda?, (b) ¿conviene tamaño de bloque igual al tamaño de página?, (c) ¿conviene inicializarla con N hilos KLT sin sincronización?',
+            answer: '(a) Falso: la matriz ocupa 40.000 × 3.500 × 8 B = 1,12 GB, por lo que entra sobradamente en 8 GB de RAM sin necesitar memoria virtual. (b) Verdadero: igualar tamaño de bloque de FS y tamaño de página simplifica las transferencias disco↔RAM, evita lecturas/escrituras parciales y mejora el swapping. (c) Depende del particionamiento: conviene usar N hilos KLT (uno por núcleo) para aprovechar el multiprocesamiento, y solo se puede prescindir de locks durante la escritura si cada hilo trabaja sobre un rango disjunto de filas, aunque sí se requiere sincronización de barrera/join antes de volcar la matriz completa al disco.'
         }
     ],
     challenge: {
