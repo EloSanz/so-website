@@ -237,6 +237,41 @@ export const module6: Module = {
             question: 'El tamaño de los bloques de un file system no necesariamente debe ser igual al tamaño de los sectores del disco donde reside.',
             answer: 'Verdadero',
             explanation: 'El bloque lógico (del FS) puede agrupar varios sectores físicos (ej: 4 sectores de 512B → bloque de 2KB). El FS trabaja con bloques lógicos, no directamente con sectores físicos del disco.'
+        },
+        {
+            type: 'V/F',
+            question: 'El tamaño de bloque de un file system puede ser mayor o igual al tamaño del sector físico del disco donde reside, pero nunca menor.',
+            answer: 'Verdadero',
+            explanation: 'El sector físico (tradicionalmente 512 B o 4 KB) es la unidad mínima de lectura y escritura direccionable por el hardware del disco. Un bloque lógico puede abarcar 1 o más sectores (múltiplo entero), pero nunca una fracción menor que un sector.'
+        },
+        {
+            type: 'V/F',
+            question: 'Una operación de escritura en modo append en un archivo implica necesariamente actualizar la tabla de administración de espacio libre en el catálogo del File System.',
+            answer: 'Falso',
+            explanation: 'Solo se actualiza la tabla de espacio libre si los bytes agregados superan el espacio sobrante (fragmentación interna) del último bloque ya asignado al archivo y obligan a pedir uno o más bloques nuevos. Si lo agregado entra en el último bloque existente, el espacio libre del disco no cambia.'
+        },
+        {
+            type: 'V/F',
+            question: 'El algoritmo de planificación de brazo de disco más simple (como FIFO) es la mejor opción si se utiliza un disco SSD o NVMe.',
+            answer: 'Verdadero',
+            explanation: 'Los discos SSD/NVMe no tienen partes mecánicas móviles (no hay tiempo de búsqueda de brazo ni latencia rotacional significativa). Por eso algoritmos complejos de ordenamiento por cilindro como SCAN o C-LOOK no aportan beneficios y solo agregan overhead de CPU; un planificador simple como FIFO (o colas sin reordenamiento mecánico) es la opción óptima.'
+        },
+        {
+            type: 'V/F',
+            question: 'La técnica de E/S manejada por interrupciones es más rápida que la técnica de DMA por robo de ciclos, ya que el módulo de DMA interfiere con el procesador en el uso del bus.',
+            answer: 'Falso',
+            explanation: 'El [[DMA|Direct Memory Access: transferencia directa entre dispositivo y RAM sin intervención byte a byte de la CPU]] es mucho más rápido y eficiente que la E/S por interrupciones. En E/S por interrupciones la CPU se interrumpe y ejecuta código por cada palabra/byte transferido, mientras que con DMA por robo de ciclos la CPU solo cede brevemente ciclos del bus y recibe una única interrupción al finalizar todo el bloque.'
+        },
+        {
+            type: 'V/F',
+            question: 'Una de las desventajas de la asignación enlazada (y de las listas enlazadas de bloques libres) es el espacio desperdiciado por los punteros dentro de cada bloque.',
+            answer: 'Verdadero',
+            explanation: 'Guardar un puntero al siguiente bloque dentro de cada bloque reduce el tamaño útil de datos (dejando tamaños que ya no son potencia de 2, ej. 504 B útiles en bloques de 512 B con punteros de 8 B) y obliga a recorridos secuenciales, a diferencia de un bitmap o asignación indexada/contigua.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'En un disco con bloques de 512 B y punteros de 8 B, todos los archivos miden exactamente 32 KB, 64 KB o 128 KB. Para minimizar la cantidad de accesos a disco al leer archivos enteros, ¿qué método conviene más: asignación enlazada, indexada, i-nodos ISAM o asignación contigua?',
+            answer: 'La opción más eficiente es la Asignación Contigua. Para un archivo de 128 KB: en contigua se leen exactamente 128 KB / 512 B = 256 bloques secuenciales sin bloques extra de índice ni punteros. En asignación enlazada cada bloque pierde 8 B en puntero (504 B útiles → ⌈131072/504⌉ = 261 accesos). En indexada o i-nodos ISAM se necesitan 256 bloques de datos más bloques de índice adicionales (4 bloques índice en indexada → 260 accesos). Además, al ser tamaños múltiplos fijos (32/64/128 KB), la contigua minimiza los problemas de fragmentación externa.'
         }
     ],
     lab: {

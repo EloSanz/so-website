@@ -420,6 +420,61 @@ export const module2: Module = {
             type: 'Desarrollo',
             question: 'Explique el mecanismo de creación de un nuevo proceso.',
             answer: '1. Asignar un PID al nuevo proceso y crear una entrada en la tabla de procesos. 2. Asignar espacio en Memoria Central para el proceso y para su PCB. 3. Inicializar el PCB con los valores por defecto (registros, PC, prioridad, etc.). 4. Establecer los enlaces con otras estructuras de datos del SO (colas de planificación, tablas de archivos). 5. Insertar el proceso en la cola de Listos para que el planificador de corto plazo lo considere.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si en un sistema multicore hay un proceso que tiene 6 threads ejecutando en un único núcleo, entonces el proceso implementa threads KLT.',
+            answer: 'Falso',
+            explanation: 'Que todos los threads de un proceso ejecuten en un único núcleo es justamente el comportamiento característico de los [[ULT|User Level Threads]], ya que el kernel no conoce los hilos internos y solo planifica al proceso como una única unidad en un núcleo. Además, incluso usando [[KLT|Kernel Level Threads]], el planificador podría ubicarlos en un mismo núcleo por afinidad de CPU o carga del sistema, por lo que no se puede afirmar que necesariamente sean KLT.'
+        },
+        {
+            type: 'V/F',
+            question: 'En un sistema con un único procesador, no tiene sentido implementar hilos KLT ya que no puede utilizarse el multiprocesamiento.',
+            answer: 'Falso',
+            explanation: 'Aunque en un monoprocesador no haya paralelismo físico simultáneo, los [[KLT|Kernel Level Threads]] siguen siendo muy valiosos en procesos con mucha E/S: como el kernel conoce cada hilo de forma individual, si uno se bloquea esperando una syscall bloqueante (disco, red, teclado), el SO puede planificar y ejecutar otro hilo del mismo proceso sin frenar a toda la aplicación (cosa que sí ocurre con ULT puros).'
+        },
+        {
+            type: 'Desarrollo',
+            question: '¿Por qué se siguen utilizando los mecanismos de IPC cuando se programa con threads KLT, donde el espacio de memoria es accesible por todos los threads del proceso en forma directa y sin necesidad de un mecanismo de comunicación?',
+            answer: 'Compartir el espacio de direcciones resuelve únicamente la comunicación directa entre hilos de un mismo proceso, pero mantiene vigentes dos necesidades clave donde se sigue usando IPC: (1) Sincronización entre los hilos (semáforos, mutex, variables de condición) para coordinar el acceso a las variables compartidas y evitar condiciones de carrera (race conditions); y (2) Comunicación con otros procesos externos del sistema, que viven en espacios de memoria aislados y necesitan pipes, sockets, colas de mensajes o memoria compartida IPC.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'Alguien le asegura que la única forma de que un proceso pase del estado Running a Finalizado es que el proceso por sí mismo termine su ejecución. ¿Está de acuerdo? Si no lo está, ofrezca al menos tres ejemplos donde pueda generarse esa situación.',
+            answer: 'En desacuerdo. Un proceso en ejecución puede pasar a Finalizado sin haber terminado voluntariamente. Tres ejemplos concretos: (1) Excepción fatal de hardware o software (división por cero, violación de segmento / segmentation fault, instrucción inválida), donde el kernel aborta al proceso; (2) Señal externa de terminación enviada por el usuario o por otro proceso con permisos (ej. kill -9 / SIGKILL o Ctrl+C); (3) Intervención del Sistema Operativo por límites de recursos o recuperación (ej. el OOM Killer al agotarse la RAM, vencimiento de cuota máxima de CPU o terminación forzada de un proceso víctima para romper un deadlock).'
+        },
+        {
+            type: 'V/F',
+            question: 'Si un proceso genera un hijo a través de la instrucción fork(), entonces el nuevo proceso inicia su ejecución desde la instrucción siguiente al fork() y no desde la primera instrucción del programa.',
+            answer: 'Verdadero',
+            explanation: 'La syscall [[fork()|Llamada al sistema Unix/Linux que clona el proceso actual creando un proceso hijo]] duplica el espacio de direcciones y el contexto del padre, incluido el Program Counter (PC). Por eso el hijo no vuelve a ejecutar desde main(), sino exactamente a continuación del fork(), diferenciándose del padre por el valor de retorno (0 en el hijo, PID del hijo en el padre).'
+        },
+        {
+            type: 'V/F',
+            question: 'La combinación de hilos KLT y ULT en un mismo proceso (modelo híbrido M:N) es posible si el SO soporta KLT y una biblioteca en espacio de usuario administra los ULT sobre esos KLT.',
+            answer: 'Verdadero',
+            explanation: 'En el modelo híbrido (muchos a muchos), múltiples [[ULT|User Level Threads]] se multiplexan sobre un pool de [[KLT|Kernel Level Threads]] provistos por el SO. El soporte de ULT lo brinda una biblioteca de runtime en espacio de usuario (no el compilador por sí solo), mientras el kernel planifica los KLT en los núcleos físicos.'
+        },
+        {
+            type: 'V/F',
+            question: 'Un proceso se mueve a la cola de "Bloqueados" solamente cuando tiene que esperar por una petición de E/S que realice él mismo.',
+            answer: 'Falso',
+            explanation: 'Existen múltiples motivos para pasar a Bloqueado además de una E/S explícita: esperar un semáforo en 0 con P(), esperar un mensaje con recv() bloqueante, esperar la finalización de un hijo con wait(), ejecutar sleep(), o sufrir un fallo de página (page fault) mientras el SO trae la página desde disco.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'En un sistema multiprocesador se requiere multiplicar matrices de millones de posiciones (o leer 2 vectores grandes de disco, operarlos y grabar el resultado). ¿Conviene 1 proceso pesado, varios procesos pesados con IPC, hilos ULT o hilos KLT? ¿Qué cambia si las matrices son muy chicas (ej. 100×100)?',
+            answer: 'Para matrices o vectores grandes conviene usar hilos KLT: aprovechan el multiprocesamiento real en varios núcleos, comparten el espacio de memoria (sin el overhead de IPC ni de cambios de proceso) y, si un hilo se bloquea leyendo de disco, los demás siguen trabajando. 1 proceso pesado y ULT desaprovechan los núcleos (y ULT bloquea todo el proceso en syscalls de E/S). Si las matrices son muy pequeñas (ej. 100×100), el overhead de crear, planificar y sincronizar múltiples KLT puede superar el beneficio del paralelismo, por lo que suele convenir un único proceso o hilos más livianos.'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'En un monoprocesador multiprogramado con KLT y planificación Round Robin a nivel de hilos (sin prioridades, quantum pequeño), corren 2 procesos CPU-bound: el Proceso A tiene 1 hilo y el Proceso B tiene 10 hilos. ¿A cuál favorece el planificador?',
+            answer: 'Favorece claramente al Proceso B (el de 10 hilos). Como el planificador opera a nivel de hilos KLT con Round Robin equitativo por hilo, el Proceso B coloca 10 unidades planificables en la cola de listos frente a solo 1 del Proceso A. En cada ronda completa, B recibe 10 quantums (≈91% del tiempo de CPU) y A solo 1 quantum (≈9%).'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'Un proceso padre crea 3 procesos hijos y hace wait() por ellos. Cada hijo crea 2 threads adicionales y espera a que finalicen. (a) ¿Cuántas unidades planifica el SO si son ULT vs KLT? (b) ¿En qué estado inicial quedan? (c) ¿Pueden generarse zombies o demonios por estos threads?',
+            answer: '(a) Con ULT el SO solo ve procesos: planifica 4 unidades (1 padre + 3 hijos). Con KLT el SO planifica cada hilo: 10 unidades en total (1 padre + 3 hijos + 6 threads). (b) Con KLT en monoprocesador: el padre y los 3 hijos están Bloqueados esperando finalización; de los 6 threads, 1 está en Ejecución y 5 en Listos. Con ULT: el padre está Bloqueado en wait(); 1 hijo está en Ejecución (administrando sus ULT internamente) y 2 hijos están en Listos. (c) No: los estados zombie y los procesos demonio son conceptos exclusivos de procesos (con su propio PID y PCB), no de threads.'
         }
     ]
 };

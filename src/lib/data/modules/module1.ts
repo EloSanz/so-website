@@ -226,6 +226,41 @@ export const module1: Module = {
             question: 'El procesador se entera de que hay una interrupción de hardware externa ya que se le activa el FLIH.',
             answer: 'Verdadero',
             explanation: 'El [[FLIH|First Level Interrupt Handler]] es un mecanismo del procesador (un bit/flag) que se enciende cuando llega una interrupción de hardware externa. Desde el punto de vista del procesador, una interrupción no es más que un bit que se activa en un sector específico del procesador (el FLIH), señalizando que hay un evento pendiente de atención.'
+        },
+        {
+            type: 'V/F',
+            question: 'Cuando se recibe una interrupción de hardware durante la ejecución de un proceso, para que el SO pueda ejecutar la rutina de atención se debe desalojar previamente al proceso.',
+            answer: 'Falso',
+            explanation: 'No es necesario desalojar al proceso (sacarlo del estado de Ejecución a Listos mediante un process switch). Al llegar una interrupción de hardware, la CPU realiza un context switch liviano: guarda los registros y el PC del proceso actual, salta a la [[RAI|Rutina de Atención a Interrupción]] en modo kernel y, una vez atendida la interrupción, puede restaurar el contexto y continuar ejecutando exactamente el mismo proceso sin haberlo desalojado.'
+        },
+        {
+            type: 'V/F',
+            question: 'En un sistema con múltiples procesadores, ¿puede haber tantas interrupciones de software simultáneas como la cantidad de procesadores tenga?',
+            answer: 'Verdadero',
+            explanation: 'En un sistema multiprocesador, cada núcleo puede estar ejecutando un proceso distinto que invoque una [[Syscall|Llamada al sistema que genera una interrupción por software]] en el mismo instante físico. Como cada CPU atiende su propia interrupción de forma independiente y en paralelo, pueden producirse hasta N interrupciones de software simultáneas en una máquina de N procesadores.'
+        },
+        {
+            type: 'V/F',
+            question: 'La única diferencia entre una interrupción y un trap es que la segunda no necesita registrarse en el vector de interrupciones y la primera sí.',
+            answer: 'Falso',
+            explanation: 'Tanto las interrupciones externas como los [[Trap|Excepción o interrupción sincrónica originada dentro de la CPU por un error o una llamada al sistema]] utilizan el vector de interrupciones (IDT) para localizar su rutina de atención. La diferencia real está en su origen y sincronía: las interrupciones de hardware externas son asincrónicas respecto al programa en ejecución (provienen de dispositivos como disco, reloj o red), mientras que los traps son sincrónicos y se originan por la instrucción actual (división por cero, fallo de página, syscall).'
+        },
+        {
+            type: 'V/F',
+            question: 'El modo dual de instrucciones permitió la implementación de algoritmos de planificación "preemptive" (expropiativos).',
+            answer: 'Falso',
+            explanation: 'El modo dual (Usuario vs. Kernel) protege los recursos y restringe instrucciones privilegiadas, pero el mecanismo de hardware que hace posible la planificación expropiativa (preemptive) son las interrupciones periódicas del reloj (timer / clock interrupt), que permiten al SO recuperar el control de la CPU cuando vence el quantum de un proceso.'
+        },
+        {
+            type: 'V/F',
+            question: 'Una interrupción de software solo puede ser interrumpida por una interrupción de hardware interna.',
+            answer: 'Falso',
+            explanation: 'Mientras se atiende una interrupción de software (en modo kernel), si las interrupciones no están enmascaradas, puede ser interrumpida por cualquier interrupción de mayor prioridad, ya sea de hardware externa (como el reloj o un evento de disco urgente) o de hardware interna (excepción).'
+        },
+        {
+            type: 'Desarrollo',
+            question: 'Suponga que un driver detecta un fallo en el dispositivo que controla. ¿Es una situación posible en un sistema operativo moderno y cuál es el rol del driver frente al SO?',
+            answer: 'Sí, es completamente posible y esperado. El driver es el software específico que conoce los registros y comandos del dispositivo, por lo que su responsabilidad es monitorear su estado, detectar condiciones de error e intentar recuperarlo o reiniciarlo a un estado utilizable. Si no puede resolverlo localmente, notifica al Sistema Operativo, que se encarga de registrar (loguear) el fallo, reintentar la operación, aislar o deshabilitar el dispositivo e informar al usuario o al proceso solicitante.'
         }
     ],
     lab: {

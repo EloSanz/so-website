@@ -205,6 +205,48 @@ export const module3: Module = {
             question: 'El proceso nulo es el de más alta prioridad para que se ejecute en cada cambio de contexto.',
             answer: 'Falso',
             explanation: 'El proceso nulo (idle process) tiene la prioridad más BAJA del sistema. Solo se ejecuta cuando no hay ningún otro proceso en la cola de listos. Su existencia es para que la CPU siempre tenga algo que hacer (ejecutar un bucle vacío), pero se debe evitar su ejecución porque significa que el sistema está ocioso.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si planifico la cola de listos a través de Round Robin es imposible que se produzca inanición en la utilización del procesador.',
+            answer: 'Verdadero',
+            explanation: 'En Round Robin puro (cola circular FIFO con quantum acotado y sin prioridades estrictas), todos los procesos en estado Listo reciben su turno de CPU en un tiempo finito, garantizando que ninguno quede esperando indefinidamente (sin starvation). Aclaración: si se combina Round Robin con prioridades estáticas sin envejecimiento, sí podría ocurrir inanición en los niveles de menor prioridad.'
+        },
+        {
+            type: 'V/F',
+            question: 'Un algoritmo de planificación non-preemptive (no expropiativo) favorece a los procesos I/O bound.',
+            answer: 'Falso',
+            explanation: 'Los algoritmos no expropiativos perjudican a los procesos I/O bound porque no pueden desalojar a un proceso CPU bound largo que ocupa el procesador. Los procesos I/O bound necesitan ráfagas cortas de CPU para volver a lanzar E/S rápido, y quedan esperando detrás de procesos largos (efecto convoy).'
+        },
+        {
+            type: 'V/F',
+            question: 'Los algoritmos non-preemptive generan menos overhead que los algoritmos preemptive.',
+            answer: 'Verdadero',
+            explanation: 'En planificación expropiativa (como Round Robin), el vencimiento de quantums y la llegada de procesos más prioritarios fuerzan frecuentes desalojos (process switches), que son costosos en ciclos de CPU y pérdida de localidad de caché. En algoritmos no expropiativos el proceso solo cede la CPU voluntariamente (al bloquearse o terminar), reduciendo la cantidad de cambios de proceso.'
+        },
+        {
+            type: 'V/F',
+            question: 'Si usamos Round Robin pero configuramos un quantum muy grande (mayor que el tiempo promedio de ráfaga de los procesos), prácticamente terminamos con un planificador FCFS.',
+            answer: 'Verdadero',
+            explanation: 'Al hacer el quantum mayor que las ráfagas de CPU, casi ningún proceso llega a ser desalojado por fin de quantum; cada uno ejecuta hasta bloquearse o terminar, replicando el comportamiento FIFO/FCFS (generando efecto convoy y perdiendo la buena interactividad típica de Round Robin, aunque FCFS por sí solo no genera inanición salvo bucles infinitos).'
+        },
+        {
+            type: 'V/F',
+            question: 'El Round Robin clásico se inventó específicamente para equilibrar el uso de CPU entre procesos CPU bound y procesos I/O bound.',
+            answer: 'Falso',
+            explanation: 'El [[Round Robin|Algoritmo de planificación expropiativo por turnos de tiempo fijo (quantum)]] nació para sistemas de tiempo compartido con el objetivo de dar respuesta justa y evitar la inanición de algoritmos por prioridad/SJF con bajo overhead. El algoritmo diseñado específicamente para compensar a los procesos I/O bound frente a los CPU bound es el Round Robin Mejorado (o colas multinivel con prioridad a los que ceden CPU antes de agotar su quantum).'
+        },
+        {
+            type: 'V/F',
+            question: 'Una planificación más equitativa se logra usando un algoritmo del tipo PSPN (Preemptive Shortest Process Next / SRTF) respecto de Round Robin.',
+            answer: 'Falso',
+            explanation: 'PSPN/SRTF minimiza el tiempo medio de espera priorizando siempre los procesos más cortos, pero NO es equitativo: puede provocar inanición (starvation) en procesos largos si llegan continuamente procesos cortos, y además requiere conocer o estimar la duración restante de cada ráfaga.'
+        },
+        {
+            type: 'V/F',
+            question: 'La planificación de extra largo plazo no es parte del Sistema Operativo.',
+            answer: 'Verdadero',
+            explanation: 'La planificación de extra largo plazo corresponde al criterio humano/operativo (usuarios, administradores o sistemas batch externos) que decide qué trabajos se envían al sistema y en qué momento, antes de que ingresen al ciclo de vida gestionado por el SO.'
         }
     ]
 };

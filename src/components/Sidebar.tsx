@@ -330,6 +330,17 @@ export function Sidebar() {
                                 >
                                     🗂️ I-Nodos ISAM
                                 </Link>
+                                <Link
+                                    href="/practica/planificacion"
+                                    className={cn(
+                                        "text-xs py-1.5 transition-colors hover:underline decoration-primary/30 underline-offset-4",
+                                        pathname === "/practica/planificacion"
+                                            ? "text-primary font-bold"
+                                            : "text-muted-foreground hover:text-primary"
+                                    )}
+                                >
+                                    📊 Planificación y Gantt
+                                </Link>
                             </div>
                         </div>
                     </>
