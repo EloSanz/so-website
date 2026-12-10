@@ -53,77 +53,59 @@ export const syncCaseStudies: SyncCaseStudy[] = [
             'Aspiradora robot: se activa cada 2 cortes vía mensajes'
         ],
         hints: [
-            'Usá un semáforo contador por cada sala de espera (salaReg=3, salaEv=5), un mutex para el tótem (totem=1) y un mutex para la silla (silla=1).',
-            'El cliente libera su asiento de la sala de espera recién cuando consigue la silla de corte (o al entrar al corte).',
-            'Los clientes regulares vuelven a pedir P(totem) / V(totem) después de liberar la silla.',
-            'Para la aspiradora, el proceso Peluquero lleva un contador de cortes; cada 2 cortes envía send(aspiradora, "limpiar") y espera confirmación con recv(aspiradora) antes de habilitar la silla (o limpia entre cortes).'
+            'Alcanza con solo 4 semáforos y 3 procesos (Clientes Regulares, Clientes Eventuales y Aspiradora): T = 1 (Tótem), SCR = 3 (Sala Regulares), SCE = 5 (Sala Eventuales) y SP = 1 (Silla Peluquero).',
+            'Reservá primero el asiento de sala (P(SCR) o P(SCE)), luego usá el tótem (P(T) / V(T)), y recién al conseguir la silla (P(SP)) liberá el asiento de espera (V(SCR) o V(SCE)).',
+            'Los clientes regulares vuelven a pedir P(T) / V(T) para reservar su próximo turno después de liberar la silla con V(SP).',
+            'Truco limpio para la aspiradora sin contador ni proceso Peluquero extra: cada cliente envía send(aspiradora) (no bloqueante) al terminar cortar_pelo(), y el proceso Aspiradora ejecuta recv() x2 (bloqueante) antes de limpiar_pelo().'
         ],
         semaphores: [
-            { name: 'totem', initialValue: '1', purpose: 'Exclusión mutua en el tótem de recepción y turnos' },
-            { name: 'salaReg', initialValue: '3', purpose: 'Asientos libres en sala de regulares' },
-            { name: 'salaEv', initialValue: '5', purpose: 'Asientos libres en sala de eventuales' },
-            { name: 'silla', initialValue: '1', purpose: 'Exclusión mutua en la silla de corte' },
-            { name: 'clienteListo', initialValue: '0', purpose: 'Avisa al peluquero que hay un cliente sentado' },
-            { name: 'corteFin', initialValue: '0', purpose: 'Avisa al cliente que terminó el corte' }
+            { name: 'T', initialValue: '1', purpose: 'Exclusión mutua en el tótem de recepción y reserva de turnos' },
+            { name: 'SCR', initialValue: '3', purpose: 'Asientos libres en sala de clientes regulares' },
+            { name: 'SCE', initialValue: '5', purpose: 'Asientos libres en sala de clientes eventuales' },
+            { name: 'SP', initialValue: '1', purpose: 'Exclusión mutua en la silla del peluquero' }
         ],
         messages: [
             {
-                from: 'Peluquero (Sixto)',
-                to: 'Aspiradora Robot',
-                content: '"ASPIRAR"',
-                mode: 'send() no bloqueante → recv() bloqueante en la aspiradora'
-            },
-            {
-                from: 'Aspiradora Robot',
-                to: 'Peluquero (Sixto)',
-                content: '"LISTO"',
-                mode: 'Confirmación opcional para no cortar mientras aspira'
+                from: 'Cliente Regular / Eventual (al terminar corte)',
+                to: 'Aspiradora',
+                content: 'send(aspiradora)',
+                mode: 'send() NO bloqueante → recv() x2 BLOQUEANTE en la aspiradora'
             }
         ],
-        pseudocode: `Proceso ClienteRegular:
-  P(salaReg)           // Reserva asiento en sala regulares
-  P(totem)
-    anunciar_llegada()
-  V(totem)
-  P(silla)             // Espera que la silla esté libre
-  V(salaReg)           // Libera su asiento al pasar a la silla
-  V(clienteListo)      // Avisa a Sixto
-  P(corteFin)          // Espera fin de corte
-  V(silla)
-  P(totem)
-    reservar_nuevo_turno()
-  V(totem)
-
-Proceso ClienteEventual:
-  P(salaEv)
-  P(totem)
-    anunciar_llegada()
-  V(totem)
-  P(silla)
-  V(salaEv)
-  V(clienteListo)
-  P(corteFin)
-  V(silla)
-
-Proceso Peluquero (Sixto):
-  cortes = 0
-  loop:
-    P(clienteListo)
+        pseudocode: `Proceso ClientesRegulares:
+  P(SCR)               // Reserva asiento en sala regulares
+  P(T)
+    entrada_peluqueria()
+  V(T)
+  P(SP)                // Espera silla del peluquero libre
+  V(SCR)               // Libera asiento de espera al pasar a la silla
     cortar_pelo()
-    cortes = cortes + 1
-    V(corteFin)
-    if (cortes == 2):
-      send(Aspiradora, "ASPIRAR")
-      recv(Aspiradora, msg)   // Espera que termine de limpiar
-      cortes = 0
+    send(aspiradora)   // NO bloqueante: avisa fin de corte
+  V(SP)
+  P(T)
+    reservar_turno()
+  V(T)
+  salir_peluqueria()
 
-Proceso AspiradoraRobot:
+Proceso ClientesEventuales:
+  P(SCE)               // Reserva asiento en sala eventuales
+  P(T)
+    entrada_peluqueria()
+  V(T)
+  P(SP)
+  V(SCE)
+    cortar_pelo()
+    send(aspiradora)   // NO bloqueante
+  V(SP)
+  salir_peluqueria()
+
+Proceso Aspiradora:
   loop:
-    recv(Peluquero, msg)      // Bloqueante
-    aspirar_piso()
-    send(Peluquero, "LISTO")`,
+    recv()             // BLOQUEANTE (1er corte)
+    recv()             // BLOQUEANTE (2do corte)
+    limpiar_pelo()     // Opcional: rodear con P(SP)/V(SP) si no se permite cortar mientras limpia`,
         deadlockAnalysis:
-            'No hay deadlock porque el orden de adquisición de recursos es estricto y acíclico: sala → tótem (se libera inmediatamente) → silla → (regulares vuelven a pedir tótem tras liberar la silla). Si un cliente retuviera el tótem mientras espera la silla, podría bloquear a los demás; liberarlo antes de P(silla) evita esa contención.'
+            'No hay deadlock porque el orden de adquisición es acíclico: sala → tótem (se libera de inmediato) → silla → (regulares vuelven a pedir tótem tras liberar SP). Además, send() no bloqueante + recv() x2 evita un proceso Peluquero extra y simplifica la sincronización. Nota: si el enunciado exigiera que nadie se corte el pelo mientras la aspiradora limpia, basta con envolver limpiar_pelo() entre P(SP) y V(SP).'
     },
     {
         id: 'fablab-3d',
