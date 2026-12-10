@@ -88,6 +88,21 @@ export const module5: Module = {
             }
         },
         {
+            id: 'segmentacion-paginada',
+            title: 'Segmentación Paginada Bajo Demanda',
+            content: {
+                description: 'Combina lo mejor de ambos mundos: la visión lógica y protección por segmentos (código, datos, stack) con la administración física en frames fijos de la paginación.',
+                items: [
+                    'Dirección lógica en 3 partes: [[ (s, p, d) | Tupla de dirección en segmentación paginada: número de segmento (s), número de página dentro del segmento (p) y desplazamiento dentro de la página (d). ]].',
+                    'Traducción en 2 niveles de tabla: la [[ SMT | Segment Memory Table: en segmentación paginada, cada entrada guarda permisos, límite del segmento y un puntero a la Tabla de Páginas (MPT) propia de ese segmento. ]] apunta a la MPT del segmento, y allí se busca el frame físico de la página p.',
+                    'Tamaños lógicos vs. físicos: la RAM se divide en **frames iguales** (todas las páginas miden lo mismo), pero los **segmentos siguen teniendo tamaño lógico variable** (ej. un segmento de código de 1000 páginas y un segmento de datos de 1500 páginas; cada uno no está obligado a medir lo mismo que otro).',
+                    'Fragmentación: **elimina la fragmentación externa** (porque todo se aloja en frames de igual tamaño) y deja únicamente **fragmentación interna** en la última página de cada segmento.',
+                    'Protección y compartición: los permisos (lectura, escritura, ejecución) y la compartición de bibliotecas se aplican cómodamente a nivel de segmento completo, y al ser **bajo demanda** solo se cargan en RAM las páginas efectivamente referenciadas.'
+                ],
+                highlight: 'Regla de examen: en segmentación paginada todas las páginas tienen el mismo tamaño, pero los segmentos NO tienen por qué tener el mismo tamaño entre sí.'
+            }
+        },
+        {
             id: 'memoria-virtual-avanzada',
             title: 'Memoria Virtual: Potencia Sin Límites',
             content: {
